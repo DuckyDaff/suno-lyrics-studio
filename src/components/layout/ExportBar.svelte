@@ -49,10 +49,10 @@
     </button>
   </div>
   <div class="actions">
-    <Button variant="ghost" icon="eye" size="sm" onclick={() => previewOpen.set(true)}>{$t('preview')}</Button>
+    <span class="pv"><Button variant="ghost" icon="eye" size="sm" onclick={() => previewOpen.set(true)} title={$t('preview')}><span class="bl">{$t('preview')}</span></Button></span>
     <Button icon="copy" size="sm" onclick={() => copy('style')}>{$t('copyStyle')}</Button>
     <Button icon="copy" size="sm" onclick={() => copy('lyrics')}>{$t('copyLyrics')}</Button>
-    <Button variant="ghost" size="sm" onclick={() => copy('all')}>{$t('copyAll')}</Button>
+    <span class="ca"><Button variant="ghost" size="sm" onclick={() => copy('all')}>{$t('copyAll')}</Button></span>
     <Button variant="ghost" icon="external" size="sm" href={SUNO_CREATE_URL} target="_blank" title={$t('openSuno')} />
     <Button variant="suno" icon="send" size="sm" onclick={launch} title={$t('launchTitle')}>⚡ {$t('launch')}</Button>
   </div>
@@ -62,7 +62,16 @@
   .bar { height: 100%; display: flex; align-items: center; gap: 12px; padding: 0 16px; }
   .stats { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; overflow: hidden; }
   .sep { color: var(--tx2); }
-  .lbl { font-size: var(--fs-xs); color: var(--tx1); font-weight: 600; }
+  .lbl { font-size: var(--fs-xs); color: var(--tx1); font-weight: 600; white-space: nowrap; }
+  .counter, .status { white-space: nowrap; }
+  .actions :global(button), .actions :global(a) { white-space: nowrap; }
+  /* unfolded foldable / small tablet: the same bar, tighter (preview as an icon, no "copy all") */
+  @media (max-width: 1100px) {
+    .bar { gap: 8px; padding: 0 10px; }
+    .stats { gap: 5px; }
+    .sep { display: none; }
+    .bl, .ca { display: none; }
+  }
   .status { display: inline-flex; align-items: center; gap: 5px; font-size: var(--fs-xs); font-weight: 700; padding: 3px 9px; border-radius: 999px; margin-inline-start: 6px; }
   .status.ok   { color: var(--ok);   background: color-mix(in srgb, var(--ok) 12%, transparent); }
   .status.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); }

@@ -1,5 +1,7 @@
 <script>
-  import { view, panelTab, mobileTab, isPhone, previewOpen, editorFocus, modal } from '../../lib/ui.js';
+  import { view, panelTab, mobileTab, isPhone, isFold, previewOpen, editorFocus, modal } from '../../lib/ui.js';
+  import { song } from '../../lib/song.js';
+  import { t } from '../../lib/i18n.js';
   import TemplatesModal from '../modals/TemplatesModal.svelte';
   import ImportModal from '../modals/ImportModal.svelte';
   import { settings } from '../../lib/settings.js';
@@ -26,10 +28,11 @@
   $effect(() => {
     if ($isPhone && ['ai', 'style', 'library', 'cover'].includes($mobileTab)) panelTab.set($mobileTab);
   });
+  const words = $derived($song.sections.reduce((n, x) => n + (x.text || '').split(/\s+/).filter(Boolean).length, 0));
 </script>
 
-<div class="shell" class:phone={$isPhone} class:focus={$editorFocus && !$settings.editorCollapsed} class:collapsed={$settings.editorCollapsed} class:lc={$settings.leftCollapsed} style="--editor-w:{$settings.editorW}px">
-  {#if !$isPhone}<div class="rail"><Rail /></div>{/if}
+<div class="shell" class:phone={$isPhone} class:fold={$isFold} class:focus={$editorFocus && !$settings.editorCollapsed} class:collapsed={$settings.editorCollapsed} class:lc={$settings.leftCollapsed} style="--editor-w:{$settings.editorW}px">
+  {#if !$isPhone && !$isFold}<div class="rail"><Rail /></div>{/if}
   <div class="top"><TopBar /></div>
 
   {#if $isPhone}
@@ -42,6 +45,14 @@
       {:else if $view === 'settings'}<Settings />{/if}
     </main>
     <div class="tabs"><MobileTabs /></div>
+  {:else if $isFold && $view === 'editor'}
+    <!-- unfolded foldable: two equal panes meeting at the hinge — the song on one side, the tools on the other -->
+    <section class="pane paneE">
+      <div class="ph"><span class="pt">📝 {$t('editorTitle')}</span><span class="pm mono">{$song.sections.length} · {words}w</span></div>
+      <div class="pb"><Editor /></div>
+    </section>
+    <section class="pane paneW"><SidePanel /></section>
+    <div class="export"><ExportBar /></div>
   {:else if $view === 'editor'}
     <aside class="editor"><EditorPanel /></aside>
     <main class="center"><Workspace /></main>
@@ -98,6 +109,18 @@
 
   @media (max-width: 1400px) { .shell { --panel-w: 300px; } }
   @media (max-width: 1180px) { .shell { --panel-w: 270px; } .shell:not(.focus):not(.phone):not(.collapsed) { grid-template-columns: var(--rail-w) min(var(--editor-w), 360px) minmax(0, 1fr) var(--panel-w); } }
+
+  /* unfolded foldable: no rail, two symmetric panes (the split lands on the hinge) */
+  .shell.fold { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; grid-template-rows: 50px minmax(0, 1fr) var(--export-h); }
+  .shell.fold .top, .shell.fold .export, .shell.fold .full { grid-column: 1 / -1; }
+  .shell.fold .paneE { grid-column: 1; grid-row: 2; }
+  .shell.fold .paneW { grid-column: 2; grid-row: 2; border-inline-start: 1px solid var(--line); }
+  .pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg0); }
+  .ph { height: 42px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-bottom: 1px solid var(--line); background: var(--bg1); }
+  .pt { flex: 1; font-size: var(--fs-sm); font-weight: 800; color: var(--tx0); }
+  .pm { font-size: 10px; color: var(--tx2); }
+  .pb { flex: 1; min-height: 0; overflow-y: auto; }
+  .shell.fold .paneW :global(.tabs) { height: 42px; padding-top: 0; align-items: flex-end; background: var(--bg1); }
 
   .shell.phone {
     grid-template-columns: minmax(0, 1fr) !important;

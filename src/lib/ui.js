@@ -35,3 +35,5 @@ function mq(query) {
   });
 }
 export const isPhone = mq('(max-width: 768px)');
+/** unfolded foldable (Galaxy Z Fold inner screen), small tablets: two symmetric panes split at the hinge */
+export const isFold = mq('(min-width: 769px) and (max-width: 1100px)');
