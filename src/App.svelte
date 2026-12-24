@@ -6,6 +6,7 @@
   import { restoredFromSave } from './lib/song.js';
   import { toast } from './lib/toast.js';
   import { startSync } from './lib/sync.js';
+  import './lib/session.js';       // the Create form and the artist follow the open song
   import Shell from './components/layout/Shell.svelte';
   import Login from './components/views/Login.svelte';
   import Toast from './components/ui/Toast.svelte';

@@ -1,13 +1,17 @@
 <script>
+  import { onDestroy } from 'svelte';
   import { song, actions } from '../../lib/song.js';
   import { settings, setSetting } from '../../lib/settings.js';
   import { limits } from '../../lib/suno.js';
   import { t } from '../../lib/i18n.js';
   import { toast } from '../../lib/toast.js';
-  import { generate, busy, phase } from '../../lib/ai.js';
+  import { generate, busy, phase, orAbort } from '../../lib/ai.js';
   import { nikudLyrics, unvocalizedWords, HEBREW_RE } from '../../lib/hebrew/nikud.js';
-  import { genState as g, setGen, blankMix, genAbort, resetGen } from '../../lib/genState.js';
-  import { parseLyrics, parseWild, parseLines, parseCover } from '../../lib/lyricsParse.js';
+  import { genState as g, setGen, setGenOf, genOf, genRun, genErr, blankMix, genAbort, resetGen, isPending, restoreCleared, aside, bringBack, swap, resultOf } from '../../lib/genState.js';
+  import { insertGen } from '../../lib/pending.js';
+  import { settleLeft } from '../../lib/session.js';
+  import { voiceOf } from '../../lib/songs.js';
+  import { parseWild, parseLines, parseCover } from '../../lib/lyricsParse.js';
   import { copyText } from '../../lib/clipboard.js';
   import Button from '../ui/Button.svelte';
   import Icon from '../ui/Icon.svelte';
@@ -34,10 +38,16 @@
   const SING_V = ['female singer', 'male singer', 'male cantor (chazan)', 'female opera soprano', 'male opera tenor', 'children choir', 'gospel choir', 'kid singer'];
 
   let { wide = false } = $props();
-  let error = $state('');
-  let errorDetail = $state('');
-  let nikudBusy = $state(false);
-  let fixBusy = $state(false);
+  const error = $derived($genErr?.songId === $song.id ? $genErr.code : '');
+  const errorDetail = $derived(error ? $genErr.detail : '');
+  let onScreen = true;
+  onDestroy(() => (onScreen = false));
+  /* what is running for the song on screen (a run of another song goes on by itself) */
+  const mine = $derived($genRun?.songId === $song.id ? $genRun : null);
+  const working = $derived($busy || !!$genRun);
+  const lyricRun = $derived(mine && mine.mode !== 'titles' && mine.mode !== 'cover' ? mine : null);
+  const nikudBusy = $derived(mine?.step === 'nikud');
+  const fixBusy = $derived(mine?.step === 'fix');
   /* saved intro signatures */
   const savedTags = $derived(Array.isArray($settings.producerTags) ? $settings.producerTags : []);
   function saveTag() {
@@ -46,20 +56,35 @@
     toast($t('aiTagSaved'), 'success');
   }
   function removeTag(v) { setSetting('producerTags', savedTags.filter(x => x !== v)); }
-  let nikudProg = $state('');
-  const bare = $derived(!$busy && !nikudBusy && ($g.outMode === 'song' || $g.outMode === 'wild') ? unvocalizedWords(shown).length : 0);
-  async function vocalize(text) {
-    nikudBusy = true; nikudProg = '';
-    try { return await nikudLyrics(text, (d, n) => { nikudProg = n > 1 ? `${d}/${n}` : ''; }); }
-    catch { toast($t('toastNikudFail'), 'error'); return text; }
-    finally { nikudBusy = false; nikudProg = ''; }
+  const bare = $derived(!lyricRun && ($g.outMode === 'song' || $g.outMode === 'wild') ? unvocalizedWords(shown).length : 0);
+  /** the run ended after its song was left: the lyrics there must stay reachable */
+  function left(r) { if ($song.id !== r.songId) settleLeft(r.songId); }
+  /* a run belongs to one song, whichever song is open when it ends */
+  function begin(mode, step = 'write') {
+    const ctrl = new AbortController(), songId = $song.id, first = $song.voice || '';
+    genAbort.current = ctrl; genRun.set({ songId, mode, step, prog: '' });
+    return {
+      ctrl, songId, get voice() { return voiceOf(songId) ?? first; },
+      step: (s, prog = '') => { if (genAbort.current === ctrl) genRun.set({ songId, mode, step: s, prog }); },
+      end: () => { if (genAbort.current === ctrl) { genAbort.current = null; genRun.set(null); } },
+    };
+  }
+  async function vocalize(text, run) {
+    run.step('nikud');
+    try { return await orAbort(nikudLyrics(text, (d, n) => run.step('nikud', n > 1 ? `${d}/${n}` : ''), run.voice), run.ctrl.signal); }
+    catch (e) { if (e.code !== 'aborted') toast($t('toastNikudFail'), 'error'); return text; }
   }
   async function vocalizeOut() {
-    const before = unvocalizedWords($g.output).length;
-    const text = await vocalize($g.output);
-    setGen({ output: text });
-    const left = unvocalizedWords(text).length;
-    toast(left ? $t('aiNikudPartial', { n: left }) : $t('toastNikudDone'), left ? 'error' : 'success');
+    if ($busy || $genRun) return;
+    const r = begin('nikud', 'nikud'), was = $g.output;
+    try {
+      const text = await vocalize(was, r);
+      if (r.ctrl.signal.aborted) return;
+      if (genOf(r.songId)?.output !== was) return toast($t('resultChanged'), 'error', 5000);
+      if (text !== was) setGenOf(r.songId, { output: text, applied: false });
+      const left = unvocalizedWords(text).length;
+      toast(left ? $t('aiNikudPartial', { n: left }) : $t('toastNikudDone'), left ? 'error' : 'success');
+    } finally { r.end(); left(r); }
   }
 
   /* ── idea generator ─────────────────────────────────────────── */
@@ -76,10 +101,12 @@
     finally { ideasBusy = false; }
   }
   /* clear the brief; the last cleared text can be brought back until the user types again */
-  let clearedIdea = $state('');
-  function clearIdea() { clearedIdea = $g.idea; setGen({ idea: '' }); ideas = []; }
-  function restoreIdea() { setGen({ idea: clearedIdea }); clearedIdea = ''; }
-  $effect(() => { if ($g.idea) clearedIdea = ''; });
+  function clearIdea() { setGen({ idea: '', cleared: $g.idea }); ideas = []; }
+  const restoreIdea = restoreCleared;
+  $effect(() => { if ($g.idea && $g.cleared) setGen({ cleared: '' }); });
+  /* another song: its own ideas list */
+  let shownSong = $song.id;
+  $effect(() => { if ($song.id !== shownSong) { shownSong = $song.id; ideas = []; } });
   function useIdea(txt) { setGen({ idea: txt }); ideas = []; toast($t('aiIdeaSet'), 'success'); }
 
   /* ── musical structure ───────────────────────────────────────── */
@@ -93,11 +120,11 @@
 
   const lim = $derived(limits($settings.sunoVersion));
   const wild = $derived($g.outMode === 'wild' ? parseWild($g.output) : null);
-  const titles = $derived($g.outMode === 'titles' ? parseLines($g.output) : []);
-  const cover = $derived($g.outMode === 'cover' ? parseCover($g.output) : {});
+  const titles = $derived(parseLines($g.titles));
+  const cover = $derived(parseCover($g.art));
   const COVER_ROWS = [['main', 'aiCoverMain'], ['negative', 'aiCoverNegative'], ['photo', 'aiCoverPhoto'], ['illustrated', 'aiCoverIllustrated'], ['minimal', 'aiCoverMinimal'], ['gemini', 'aiCoverGemini'], ['text', 'aiCoverText']];
   async function copyPart(txt) { (await copyText(txt)) ? toast($t('toastAllCopied'), 'success') : toast($t('toastCopyFail'), 'error'); }
-  function saveCover() { actions.setCoverPrompt($g.output); toast($t('aiCoverSaved'), 'success'); }
+  function saveCover() { actions.setCoverPrompt($g.art); toast($t('aiCoverSaved'), 'success'); }
   const shown = $derived($g.outMode === 'wild' ? (wild?.lyrics ?? '') : $g.output);
 
   const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -132,91 +159,139 @@
     return fields;
   }
 
+  const errMsg = code => ($t('aiErr_' + code) !== 'aiErr_' + code ? $t('aiErr_' + code) : $t('aiErr_api_error'));
+  /** a failed run: shown above the result, and as a message when this tab is not on screen (back: the result before it returned) */
+  function failed(r, e, back = false) {
+    const code = e.code || 'api_error';
+    genErr.set({ songId: r.songId, code, detail: (e.detail || (code === 'api_error' ? e.message : '') || '').slice(0, 160) });
+    if ($song.id !== r.songId) toast($t('genFailedLeft'), 'error', 5000);
+    else if (!onScreen) toast(errMsg(code) + (back ? '. ' + $t('genBack') : ''), 'error', 6000);
+  }
+  function stop() { genAbort.current?.abort(); }
+
+  /** write a song. The result before it is kept (↩), and comes back by itself when nothing new was written */
   async function run(mode) {
-    if ($busy) { genAbort.current?.abort(); return; }
-    error = ''; errorDetail = '';
-    setGen({ output: '', outMode: mode, usage: null, fix: null });
-    const ctrl = new AbortController(); genAbort.current = ctrl;
-    const fields = buildFields(mode);
-    if (mode === 'style') fields.limit = lim.style;
+    if (mine) return stop();
+    if ($busy || $genRun) return;
+    genErr.set(null);
+    const st = $g, style = $song.style, fields = buildFields(mode);
+    const auto = { fix: $settings.autoSunoFix, nikud: $settings.autoNikud };
+    const r = begin(mode), { signal } = r.ctrl;
+    const put = patch => setGenOf(r.songId, patch);
+    put({ ...aside(st), output: '', outMode: mode, usage: null, fix: null, applied: false, at: Date.now(), usedIdea: st.idea, cleared: '' });
+    let err = null;
     try {
-      const r = await generate(fields, (_, full) => setGen({ output: full }), { signal: ctrl.signal });
-      let text = r.text;
-      if ((mode === 'song' || mode === 'wild') && $g.musicOn && $g.music.bars.length) {
-        if (mode === 'wild') { const w = parseWild(text); text = `TITLE: ${w.title}\nSTYLE: ${w.style}\n\n${enforceStructure(w.lyrics, $g.music.bars)}`; }
-        else text = enforceStructure(text, $g.music.bars);
-        setGen({ output: text });
+      const res = await generate(fields, (_, full) => put({ output: full }), { signal });
+      let text = res.text;
+      if (st.musicOn && st.music.bars.length) {
+        if (mode === 'wild') { const w = parseWild(text); text = `TITLE: ${w.title}\nSTYLE: ${w.style}\n\n${enforceStructure(w.lyrics, st.music.bars)}`; }
+        else text = enforceStructure(text, st.music.bars);
       }
-      if ((mode === 'song' || mode === 'wild') && $settings.autoSunoFix && HEBREW_RE.test(text) && !ctrl.signal.aborted) {
-        setGen({ output: text });
-        try { text = await fixText(text, mode, ctrl.signal); }
+      put({ output: text, usage: res.meta?.usage || null });
+      if (auto.fix && HEBREW_RE.test(text) && !signal.aborted) {
+        try { const f = await fixText(text, mode, r, { style, form: st.form, language: st.language, music: fields.music }); text = f.output; put(f); }
         catch (e) { if (e.code !== 'aborted') toast($t('fxFail'), 'error', 5000); }
       }
-      if ((mode === 'song' || mode === 'wild') && $settings.autoNikud && HEBREW_RE.test(text)) {
-        text = await vocalize(text);
-        const left = unvocalizedWords(text).length;
-        if (left) toast($t('aiNikudPartial', { n: left }), 'error', 6000);
+      if (auto.nikud && HEBREW_RE.test(text) && !signal.aborted) {
+        text = await vocalize(text, r);
+        if (!signal.aborted) {
+          put({ output: text });
+          const left = unvocalizedWords(text).length;
+          if (left) toast($t('aiNikudPartial', { n: left }), 'error', 6000);
+        }
       }
-      if (ctrl.signal.aborted) return;
-      setGen({ output: text, usage: r.meta?.usage || null });
     } catch (e) {
-      if (e.code !== 'aborted') { error = e.code || 'api_error'; errorDetail = (e.detail || (e.code === 'api_error' ? e.message : '') || '').slice(0, 160); if (e.partial) setGen({ output: e.partial }); }
-    } finally { if (genAbort.current === ctrl) genAbort.current = null; }
+      if (e.code !== 'aborted') err = e;
+      if (e.partial) put({ output: e.partial });
+    } finally {
+      r.end();
+      const now = genOf(r.songId), back = now && bringBack(now);
+      // nothing was written: the results before it return to their places
+      if (now && !now.output.trim()) put({ ...(back || { outMode: '', applied: true }), usedIdea: st.usedIdea });
+      if (err) failed(r, err, !!back);
+      left(r);
+    }
+  }
+  /** ↩ the result before this one (press again to go forward) */
+  function swapPrev() { if ($g.prev && !mine) setGen(swap($g)); }
+
+  /** title ideas ('titles') or cover art direction ('cover'): shown next to the lyrics, never instead of them */
+  async function runExtra(mode) {
+    if (mine) return stop();
+    if ($busy || $genRun) return;
+    genErr.set(null);
+    const slot = mode === 'titles' ? 'titles' : 'art', before = $g[slot];
+    const fields = buildFields(mode);
+    // about the words just written, when they are not in the editor yet
+    if (isPending($g)) {
+      fields.lyrics = shown;
+      if (wild?.title) fields.title = wild.title;
+      if (wild?.style) fields.style = wild.style;
+    }
+    const r = begin(mode);
+    setGen({ [slot]: '' });
+    try {
+      const res = await generate(fields, (_, full) => setGenOf(r.songId, { [slot]: full }), { signal: r.ctrl.signal });
+      setGenOf(r.songId, { [slot]: res.text });
+    } catch (e) {
+      // the list before it returns; when there was none, what was written until now stays
+      if (before.trim()) setGenOf(r.songId, { [slot]: before });
+      if (e.code !== 'aborted') failed(r, e);
+    } finally { r.end(); left(r); }
   }
 
   /* ── 🗣 prepare for Suno ─────────────────────────────────────── */
-  async function fixText(full, mode, signal) {
+  async function fixText(full, mode, run, ctx) {
     const w = mode === 'wild' ? parseWild(full) : null;
-    fixBusy = true;
-    try {
-      const r = await runSunoFix(w ? w.lyrics : full, {
-        keepWords: false, style: w ? w.style : $song.style, form: $g.form, language: $g.language, music: musicPayload().music,
-      }, { signal });
-      setGen({ fix: { before: full, changes: r.changes } });
-      return w ? `TITLE: ${w.title}\nSTYLE: ${w.style}\n\n${r.lyrics}` : r.lyrics;
-    } finally { fixBusy = false; }
+    run.step('fix');
+    const r = await runSunoFix(w ? w.lyrics : full, { keepWords: false, ...ctx, style: w ? w.style : ctx.style, voice: run.voice }, { signal: run.ctrl.signal });
+    return { output: w ? `TITLE: ${w.title}\nSTYLE: ${w.style}\n\n${r.lyrics}` : r.lyrics, fix: { before: full, changes: r.changes } };
   }
   async function fixOut() {
-    if ($busy || fixBusy) return;
-    const ctrl = new AbortController(); genAbort.current = ctrl;
+    if ($busy || $genRun) return;
+    const r = begin('fix', 'fix'), was = $g.output, mode = $g.outMode, nikud = $settings.autoNikud;
     try {
-      let text = await fixText($g.output, $g.outMode, ctrl.signal);
-      if ($settings.autoNikud && unvocalizedWords(text).length) text = await vocalize(text);
-      setGen({ output: text });
+      const f = await fixText(was, mode, r, { style: $song.style, form: $g.form, language: $g.language, music: musicPayload().music });
+      let text = f.output;
+      if (nikud && unvocalizedWords(text).length) text = await vocalize(text, r);
+      if (genOf(r.songId)?.output !== was) return toast($t('resultChanged'), 'error', 5000);
+      setGenOf(r.songId, { fix: f.fix, ...(text !== was ? { output: text, applied: false } : {}) });
       toast($t('fxDone'), 'success');
     } catch (e) { if (e.code !== 'aborted') toast($t('fxFail'), 'error', 5000); }
-    finally { if (genAbort.current === ctrl) genAbort.current = null; }
+    finally { r.end(); left(r); }
   }
-  function revertFix() { if (!$g.fix?.before) return; setGen({ output: $g.fix.before, fix: null }); }
+  function revertFix() { if (!$g.fix?.before) return; setGen({ output: $g.fix.before, fix: null, applied: false }); }
 
   function applyLyrics(replace) {
-    const secs = parseLyrics(shown);
-    if (!secs.length) return toast($t('toastNothing'), 'error');
-    if (replace) actions.replaceAll(secs, $g.outMode === 'wild' && wild.style ? wild.style : null);
-    else secs.forEach(x => actions.add(x.name, x.text));
-    if ($g.outMode === 'wild' && wild.title) actions.setTitle(wild.title);
-    tagSong();
-    toast($t('toastAppliedLyrics', { n: secs.length }), 'success');
+    const had = $song.sections.some(x => (x.text || '').trim());
+    const n = insertGen({ append: !replace });
+    if (!n) return toast($t('toastNothing'), 'error');
+    toast($t(replace && had ? 'toastReplacedLyrics' : 'toastAppliedLyrics', { n }), 'success', replace && had ? 4000 : 2200);
   }
   function applyStyle() {
     const st = $g.outMode === 'wild' ? wild.style : $g.output.trim();
     if (!st) return;
     actions.setStyle(st); tagSong(); toast($t('aiApplyStyle'), 'success');
   }
-  function applyTitle(tt) { actions.setTitle(tt); toast(tt, 'success'); }
-  async function copyOut() { (await copyText($g.output)) ? toast($t('toastAllCopied'), 'success') : toast($t('toastCopyFail'), 'error'); }
+  function applyTitle(tt) {
+    actions.setTitle(tt);
+    // a "wild idea" brings its own title: the one just picked wins when it is put in the editor
+    if (wild && isPending($g)) setGen({ output: `TITLE: ${tt}\nSTYLE: ${wild.style}\n\n${wild.lyrics}` });
+    toast(tt, 'success');
+  }
+  async function copyOut() { (await copyText(shown)) ? toast($t('toastLyricsCopied'), 'success') : toast($t('toastCopyFail'), 'error'); }
   /* ↺ reset: an empty Create form and no result (the open song is not touched) */
   function resetAll() {
-    if ($busy) return;
+    if ($busy || $genRun) return;
     if (!confirm($t('resetConfirmCreate'))) return;
-    resetGen(); ideas = []; error = ''; errorDetail = '';
+    resetGen(); ideas = []; genErr.set(null);
     toast($t('resetDone'), 'success');
   }
-  function clearOut() { setGen({ output: '', outMode: '', usage: null }); }
+  function clearOut() { setGen({ output: '', outMode: '', usage: null, fix: null, applied: true, prev: resultOf($g) }); }
 
   /* wide layout: no empty result column; the brief takes the room until there is a result */
-  const hasResult = $derived(!!($g.output || $busy || error || nikudBusy || fixBusy));
-  const errText = $derived(error ? ($t('aiErr_' + error) !== 'aiErr_' + error ? $t('aiErr_' + error) : $t('aiErr_api_error')) : '');
+  const hasResult = $derived(!!($g.output || $g.titles || $g.art || mine || error));
+  const errText = $derived(error ? errMsg(error) : '');
 </script>
 
 <div class="tab" class:wide={wide} class:solo={wide && !hasResult}>
@@ -226,8 +301,8 @@
       <label for="ai-idea">{$t('aiIdea')}</label>
       <span class="ideaTools">
       {#if $g.idea.trim()}<button class="clrBtn" onclick={clearIdea} title={$t('aiIdeaClearTitle')}>🗑 {$t('clear')}</button>
-      {:else if clearedIdea}<button class="clrBtn" onclick={restoreIdea}>↩ {$t('aiIdeaRestore')}</button>{/if}
-      <button class="ideaBtn" onclick={suggestIdeas} disabled={ideasBusy || $busy} title={$t('aiIdeasTitle')}>
+      {:else if $g.cleared}<button class="clrBtn" onclick={restoreIdea}>↩ {$t('aiIdeaRestore')}</button>{/if}
+      <button class="ideaBtn" onclick={suggestIdeas} disabled={ideasBusy || working} title={$t('aiIdeasTitle')}>
         💡 {ideasBusy ? $t('aiIdeasBusy') : ideas.length ? $t('aiIdeasMore') : $t('aiIdeas')}
       </button>
       </span>
@@ -315,13 +390,15 @@
     </div>
 
     <div class="actions">
-      <Button variant="primary" icon={$busy ? 'x' : 'sparkles'} size="lg" onclick={() => run('song')}>{$busy ? $t('aiStop') : $t('aiWriteSong')}</Button>
-      <Button icon="dice" onclick={() => run('wild')} disabled={$busy}>{$t('aiWild')}</Button>
-      <Button variant="ghost" icon="pen" onclick={() => run('titles')} disabled={$busy}>{$t('aiTitles')}</Button>
-      <Button variant="ghost" onclick={() => run('cover')} disabled={$busy} title={$t('aiCoverTitle')}>🎨 {$t('aiCover')}</Button>
+      <Button variant="primary" icon={mine ? 'x' : 'sparkles'} size="lg" onclick={() => run('song')} disabled={working && !mine}>{mine ? $t('aiStop') : $t('aiWriteSong')}</Button>
+      <Button icon="dice" onclick={() => run('wild')} disabled={working}>{$t('aiWild')}</Button>
+      <Button variant="ghost" icon="pen" onclick={() => runExtra('titles')} disabled={working}>{$t('aiTitles')}</Button>
+      <Button variant="ghost" onclick={() => runExtra('cover')} disabled={working} title={$t('aiCoverTitle')}>🎨 {$t('aiCover')}</Button>
       <span class="grow"></span>
-      <Button variant="ghost" onclick={resetAll} disabled={$busy} title={$t('resetTitleCreate')}>↺ {$t('reset')}</Button>
+      <Button variant="ghost" onclick={resetAll} disabled={working} title={$t('resetTitleCreate')}>↺ {$t('reset')}</Button>
     </div>
+    {#if $g.prev && !$g.output && !mine}<p class="faint small"><button class="linkBtn" title={$t('aiPrevTitle')} onclick={swapPrev}>↩ {$t('aiPrevBack')}</button></p>{/if}
+    {#if $genRun && !mine}<p class="faint small">{$t('genBusyElse')} <button class="linkBtn" onclick={stop}>{$t('aiStop')}</button></p>{/if}
   </section>
 
   <div class="result">
@@ -330,19 +407,24 @@
   {/if}
 
 
-  {#if $g.output || $busy}
+  {#if $g.titles || mine?.mode === 'titles'}
     <section class="out">
       <div class="hd">
-        <span class="lbl">{$t('aiResult')} {#if fixBusy}<span class="ph">🗣 {$t('fxBusy')}</span><span class="dots">●●●</span>{:else if nikudBusy}<span class="ph">{$t('aiNikud')}</span><span class="dots">●●●</span>{:else if $busy}<span class="ph">{$phase === 'writing' ? $t('aiWriting') : $phase === 'fixing' ? $t('aiFixing') : $phase === 'retry' ? $t('aiRetry') : $phase === 'connecting' ? $t('aiConnecting') : $t('aiThinking')}</span><span class="dots">●●●</span>{/if}</span>
-        {#if $g.usage}<span class="counter">{$g.usage.out} tok</span>{/if}
-        {#if bare}<button class="nkBtn" title={$t('aiNikudAllTitle', { n: bare })} onclick={vocalizeOut}>נ׳ {$t('aiNikudAll')} <span class="n">{bare}</span></button>{/if}
-        <Button size="sm" variant="ghost" icon="copy" title={$t('copy')} onclick={copyOut} />
-        <Button size="sm" variant="ghost" icon="x" title={$t('clear')} onclick={clearOut} disabled={$busy} />
+        <span class="lbl">{$t('aiTitles')} {#if mine?.mode === 'titles'}<span class="ph">{$t('aiThinking')}</span><span class="dots">●●●</span>{/if}</span>
+        <Button size="sm" variant="ghost" icon="x" title={$t('clear')} onclick={() => setGen({ titles: '' })} disabled={mine?.mode === 'titles'} />
       </div>
+      <ul class="titles">{#each titles as tt}<li><button onclick={() => applyTitle(tt)} disabled={!!lyricRun && $g.outMode === 'wild'}>{tt}</button></li>{/each}</ul>
+      {#if !working}<div class="apply"><Button variant="ghost" size="sm" icon="undo" onclick={() => runExtra('titles')}>{$t('aiAgain')}</Button></div>{/if}
+    </section>
+  {/if}
 
-      {#if $g.outMode === 'titles'}
-        <ul class="titles">{#each titles as tt}<li><button onclick={() => applyTitle(tt)}>{tt}</button></li>{/each}</ul>
-      {:else if $g.outMode === 'cover' && !$busy && cover.main}
+  {#if $g.art || mine?.mode === 'cover'}
+    <section class="out">
+      <div class="hd">
+        <span class="lbl">{$t('aiCover')} {#if mine?.mode === 'cover'}<span class="ph">{$phase === 'writing' ? $t('aiWriting') : $t('aiThinking')}</span><span class="dots">●●●</span>{/if}</span>
+        <Button size="sm" variant="ghost" icon="x" title={$t('clear')} onclick={() => setGen({ art: '' })} disabled={mine?.mode === 'cover'} />
+      </div>
+      {#if mine?.mode !== 'cover' && cover.main}
         <div class="cover">
           {#each COVER_ROWS as [k, lbl]}
             {#if cover[k]}
@@ -355,40 +437,56 @@
           <CoverGen {cover} />
           <p class="faint small">{$t('aiCoverHint')}</p>
         </div>
-      {:else}
-        {#if $g.outMode === 'wild' && (wild.title || wild.style)}
-          <div class="wildhd">
-            {#if wild.title}<div class="wt">{wild.title}</div>{/if}
-            {#if wild.style}<div class="ws mono">{wild.style}</div>{/if}
-          </div>
-        {/if}
-        <div class="boxWrap">
-          <pre class="box" class:dim={nikudBusy} dir="auto">{shown}</pre>
-          {#if nikudBusy}
-            <div class="nkBanner"><span class="spin"></span><span>{$t('aiNikudBanner')}</span>{#if nikudProg}<span class="mono">{nikudProg}</span>{/if}</div>
-          {/if}
+      {:else}<pre class="box" dir="ltr">{$g.art}</pre>{/if}
+      {#if !working}
+        <div class="apply">
+          <Button variant="primary" icon="check" onclick={saveCover}>{$t('aiCoverSave')}</Button>
+          <Button variant="ghost" icon="copy" onclick={() => copyPart(cover.main || '')}>{$t('aiCoverCopyMain')}</Button>
+          <Button variant="ghost" icon="undo" onclick={() => runExtra('cover')}>{$t('aiAgain')}</Button>
         </div>
       {/if}
+    </section>
+  {/if}
 
-      {#if !$busy && !nikudBusy && $g.output && ($g.outMode === 'song' || $g.outMode === 'wild')}
-        <SunoFixPanel info={$g.fix} busy={fixBusy} text={shown} onRun={fixOut} onRevert={revertFix} />
+  {#if $g.output || lyricRun}
+    <section class="out">
+      <div class="hd">
+        <span class="lbl">{$t('aiResult')} {#if fixBusy}<span class="ph">🗣 {$t('fxBusy')}</span><span class="dots">●●●</span>{:else if nikudBusy}<span class="ph">{$t('aiNikud')}</span><span class="dots">●●●</span>{:else if lyricRun}<span class="ph">{$phase === 'writing' ? $t('aiWriting') : $phase === 'fixing' ? $t('aiFixing') : $phase === 'retry' ? $t('aiRetry') : $phase === 'connecting' ? $t('aiConnecting') : $t('aiThinking')}</span><span class="dots">●●●</span>{/if}</span>
+        {#if $g.usage}<span class="counter">{$g.usage.out} tok</span>{/if}
+        {#if bare}<button class="nkBtn" title={$t('aiNikudAllTitle', { n: bare })} onclick={vocalizeOut} disabled={working}>נ׳ {$t('aiNikudAll')} <span class="n">{bare}</span></button>{/if}
+        {#if $g.prev && !lyricRun}<button class="nkBtn prev" title={$t('aiPrevTitle')} onclick={swapPrev}>↩ {$t('aiPrev')}</button>{/if}
+        <Button size="sm" variant="ghost" icon="copy" title={$t('copyLyrics')} onclick={copyOut} />
+        <Button size="sm" variant="ghost" icon="x" title={$t('clear')} onclick={clearOut} disabled={!!lyricRun} />
+      </div>
+
+      {#if $g.outMode === 'wild' && (wild.title || wild.style)}
+        <div class="wildhd">
+          {#if wild.title}<div class="wt">{wild.title}</div>{/if}
+          {#if wild.style}<div class="ws mono">{wild.style}</div>{/if}
+        </div>
       {/if}
+      <div class="boxWrap">
+        <pre class="box" class:dim={nikudBusy} dir="auto">{shown}</pre>
+        {#if nikudBusy}
+          <div class="nkBanner"><span class="spin"></span><span>{$t('aiNikudBanner')}</span>{#if mine.prog}<span class="mono">{mine.prog}</span>{/if}</div>
+        {/if}
+      </div>
+
       {#if fixBusy}
         <SunoFixPanel busy={true} />
+      {:else if !lyricRun && $g.output && ($g.outMode === 'song' || $g.outMode === 'wild')}
+        <SunoFixPanel info={$g.fix} disabled={working} text={shown} onRun={fixOut} onRevert={revertFix} />
       {/if}
-      {#if !$busy && $g.output}
+      {#if !lyricRun && $g.output}
         <div class="apply">
           {#if $g.outMode === 'song' || $g.outMode === 'wild'}
             <Button variant="primary" icon="check" onclick={() => applyLyrics(true)}>{$t('aiReplace')}</Button>
             <Button icon="plus" onclick={() => applyLyrics(false)}>{$t('aiAppend')}</Button>
             {#if $g.outMode === 'wild' && wild.style}<Button variant="ghost" onclick={applyStyle}>{$t('aiApplyStyle')}</Button>{/if}
+            <Button variant="ghost" icon="undo" onclick={() => run($g.outMode)} disabled={working}>{$t('aiAgain')}</Button>
           {:else if $g.outMode === 'style'}
             <Button variant="primary" icon="check" onclick={applyStyle}>{$t('aiApplyStyle')}</Button>
-          {:else if $g.outMode === 'cover'}
-            <Button variant="primary" icon="check" onclick={saveCover}>{$t('aiCoverSave')}</Button>
-            <Button variant="ghost" icon="copy" onclick={() => copyPart(cover.main || '')}>{$t('aiCoverCopyMain')}</Button>
           {/if}
-          <Button variant="ghost" icon="undo" onclick={() => run($g.outMode)}>{$t('aiAgain')}</Button>
         </div>
       {/if}
     </section>
@@ -496,6 +594,7 @@
   .small { font-size: var(--fs-xs); line-height: 1.5; }
   .titles { list-style: none; display: flex; flex-direction: column; gap: 4px; }
   .titles button { width: 100%; text-align: start; padding: 8px 12px; border-radius: var(--r2); background: var(--bg2); border: 1px solid var(--line); font-size: var(--fs-md); }
-  .titles button:hover { border-color: var(--accent-bd); color: var(--accent); }
+  .titles button:hover:not(:disabled) { border-color: var(--accent-bd); color: var(--accent); }
+  .titles button:disabled { opacity: .55; }
   .apply { display: flex; flex-wrap: wrap; gap: 6px; }
 </style>

@@ -1,7 +1,7 @@
 <script>
   import { TEMPLATES } from '../../lib/data/templates.js';
   import { song, actions, hasContent } from '../../lib/song.js';
-  import { newSong } from '../../lib/songs.js';
+  import { newSong, keepVersion } from '../../lib/songs.js';
   import { modal, view, homographs } from '../../lib/ui.js';
   import { settings } from '../../lib/settings.js';
   import { t } from '../../lib/i18n.js';
@@ -16,7 +16,7 @@
   function apply() {
     if (!picked) return;
     if (asNew) { newSong(); homographs.set(new Map()); }
-    else if ($hasContent && !confirm($t('confirmTemplate'))) return;
+    else { if ($hasContent && !confirm($t('confirmTemplate'))) return; keepVersion(); }
     const secs = picked.sections.map(name => ({ name, text: '' }));
     actions.replaceAll(secs, keepStyle && $song.style.trim() ? null : picked.style);
     modal.set('');

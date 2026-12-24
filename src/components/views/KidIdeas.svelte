@@ -6,6 +6,7 @@
   import { setGen } from '../../lib/genState.js';
   import { actions } from '../../lib/song.js';
   import { newSong } from '../../lib/songs.js';
+  import { keepFormApart } from '../../lib/session.js';
   import { view, wsTab, mobileTab, homographs } from '../../lib/ui.js';
   import { t } from '../../lib/i18n.js';
   import { toast } from '../../lib/toast.js';
@@ -91,7 +92,7 @@
 
   function takeToCreate(it) {
     const st = card('style', it.cards?.style);
-    newSong(); homographs.set(new Map());
+    keepFormApart(); newSong(); homographs.set(new Map());
     if (st) actions.setStyle(st.style);
     actions.setTitle('');
     setGen({ idea: brief(it, $settings.kidName || 'Gala'), form: st?.form || "children's song", language: 'Hebrew', useStyle: !!st, output: '', outMode: '' });

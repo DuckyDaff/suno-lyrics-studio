@@ -21,11 +21,19 @@ export function levelFor(len, limit) {
   return 'ok';
 }
 
+/**
+ * Is this line only tags — "[Verse 2: soft]", "[Verse 1] [male vocal]", "[Chorus] (x2)", "[פזמון] (פעמיים)"?
+ * "[whispered] some words" is a lyric line.
+ */
+export const isTagLine = l => /^\s*(\[[^\]\n]+\]\s*)+(\(?\s*([x×]\s*\d+|\d+\s*[x×])\s*\)?|\([^)\n]*(פעמי|repeat|twice)[^)\n]*\))?\s*$/i.test(l);
+/** does the section's text open with a tag line of its own? */
+export const ownHeader = text => isTagLine(text.split('\n', 1)[0]);
+
 /** Builds the lyrics text exactly as it should be pasted into Suno. */
 export function buildLyrics(song) {
   return song.sections.map(sec => {
     const text = (sec.text || '').trim();
-    if (text.startsWith('[')) return text;          // section carries its own header
+    if (ownHeader(text)) return text;
     return `[${sec.name}]\n${text}`;
   }).join('\n\n').trim();
 }

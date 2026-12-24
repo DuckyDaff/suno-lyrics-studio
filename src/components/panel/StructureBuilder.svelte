@@ -3,6 +3,7 @@
    *  producer note, shown as a timeline. Goes to the writer and is enforced on the result (lib/structure.js). */
   import { genState as g, setGen } from '../../lib/genState.js';
   import { song, actions } from '../../lib/song.js';
+  import { keepVersion } from '../../lib/songs.js';
   import { t } from '../../lib/i18n.js';
   import { toast } from '../../lib/toast.js';
   import { STRUCTURE_PRESETS, TIME_SIGS, SECTION_NAMES, estimateSeconds } from '../../lib/data/structures.js';
@@ -55,6 +56,7 @@
     if (!rows.length) return;
     const has = $song.sections.some(x => (x.text || '').trim());
     if (has && !confirm($t('stToEditorConfirm'))) return;
+    keepVersion();
     actions.replaceAll(rows.filter(r => r.name).map(r => ({ name: tagName(r), text: '' })), null);
     toast($t('stToEditorDone', { n: rows.length }), 'success');
   }

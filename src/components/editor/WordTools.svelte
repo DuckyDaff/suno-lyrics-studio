@@ -4,7 +4,8 @@
   import { t } from '../../lib/i18n.js';
   import { toast } from '../../lib/toast.js';
   import { busy } from '../../lib/ai.js';
-  import { runSectionOp } from '../../lib/sectionWrite.js';
+  import { runSection, sectionRun, stopSection } from '../../lib/sectionWrite.js';
+  import { passBusy } from '../../lib/sectionPass.js';
   import { nikudWithHomographs, nakdan } from '../../lib/hebrew/nikud.js';
   import { latinize, phonetic } from '../../lib/hebrew/translit.js';
   import { wordAtCursor } from '../../lib/hebrew/marks.js';
@@ -15,9 +16,8 @@
 
   let aiOpen = $state(false);
   let toolOpen = $state(false);
-  let running = $state(false);   // AI streaming
+  const running = $derived($sectionRun?.secId === sec.id);   // AI is writing this section
   let working = $state('');      // 'nikud' | 'latin' | 'phonetic'
-  let abort = null;
 
   const OPS = ['write', 'continue', 'rewrite', 'rhyme', 'shorter', 'longer', 'rap', 'backing', 'polish', 'translate'];
   const getTa = () => document.querySelector(`textarea[data-sec="${sec.id}"]`);
@@ -36,22 +36,29 @@
       if (!text.trim()) return toast($t('toastEmpty'), 'error');
     }
     working = kind;
+    const songId = $song.id, secId = sec.id, was = ta.value;
     try {
       let out, ambiguous = [];
       if (kind === 'nikud') { const r = await nikudWithHomographs(text); out = r.text; ambiguous = r.ambiguous; }
       else if (kind === 'latin') { let src = text; try { src = await nakdan(text); } catch {} out = latinize(src); }
       else out = phonetic(text);
 
-      if (range) ta.setRangeText(out, range.start, range.end, 'end');
-      else { ta.setRangeText(out, 0, ta.value.length, 'end'); }
-      ta.dispatchEvent(new Event('input', { bubbles: true }));
-      ta.focus();
+      // the text may have been edited, or another song or tab opened, while the server answered
+      if ($song.id === songId && ta.isConnected && !ta.readOnly && ta.value === was) {
+        if (range) ta.setRangeText(out, range.start, range.end, 'end');
+        else ta.setRangeText(out, 0, ta.value.length, 'end');
+        ta.dispatchEvent(new Event('input', { bubbles: true }));
+        ta.focus();
+      } else {
+        const text2 = range ? was.slice(0, range.start) + out + was.slice(range.end) : out;
+        if ($song.id !== songId || actions.putTexts([{ id: secId, was, text: text2 }]).skipped.length) return toast($t('secChanged'), 'error', 5000);
+      }
 
       if (kind === 'nikud') {
         homographs.update(m => {
           const nm = new Map(m);
-          if (ambiguous.length) nm.set(sec.id, ambiguous);
-          else nm.delete(sec.id);
+          if (ambiguous.length) nm.set(secId, ambiguous);
+          else nm.delete(secId);
           return nm;
         });
         toast(ambiguous.length ? $t('toastHomographs', { n: ambiguous.length }) : $t('toastNikudDone'), 'success');
@@ -64,14 +71,8 @@
   /* ── AI ────────────────────────────────────────────────────────── */
   async function ai(op) {
     aiOpen = false;
-    if (running) { abort?.abort(); return; }
-    running = true; abort = new AbortController();
-    try {
-      await runSectionOp(sec, op, { signal: abort.signal, onNikud: on => (working = on ? 'nikud' : '') });
-      toast($t('aiDone'), 'success');
-    } catch (e) {
-      if (e.code !== 'aborted') toast($t('aiErr_' + e.code) !== 'aiErr_' + e.code ? $t('aiErr_' + e.code) : $t('aiErr_api_error'), 'error');
-    } finally { running = false; }
+    if (running) return stopSection();
+    await runSection(sec, op);
   }
 
   function clickOutside(node) {
@@ -85,7 +86,7 @@
 <div class="tools" role="toolbar" tabindex="-1" use:clickOutside onmousedown={e => { if (!e.target.closest('.menu')) e.preventDefault(); }}>
   <div class="wrap">
     <Button size="sm" variant={running ? 'danger' : 'primary'} icon={running ? 'x' : 'sparkles'}
-            onclick={() => running ? ai() : (aiOpen = !aiOpen, toolOpen = false)} disabled={$busy && !running}>
+            onclick={() => running ? ai() : (aiOpen = !aiOpen, toolOpen = false)} disabled={($busy || !!$sectionRun || !!$passBusy) && !running}>
       {running ? $t('aiStop') : 'AI'}
     </Button>
     {#if aiOpen}
@@ -94,19 +95,19 @@
   </div>
   <span class="sep"></span>
 
-  <Button size="sm" variant="ghost" title={$t('nikudWordTitle')} disabled={!!working} onclick={() => apply('nikud', 'word')}>
+  <Button size="sm" variant="ghost" title={$t('nikudWordTitle')} disabled={!!working || running} onclick={() => apply('nikud', 'word')}>
     <span class="mono">{working === 'nikud' ? '…' : 'נ׳'}</span> {$t('toolNikud')}
   </Button>
-  <Button size="sm" variant="ghost" title={$t('latinWordTitle')} disabled={!!working} onclick={() => apply('latin', 'word')}>
+  <Button size="sm" variant="ghost" title={$t('latinWordTitle')} disabled={!!working || running} onclick={() => apply('latin', 'word')}>
     <span class="mono">{working === 'latin' ? '…' : 'Aa'}</span> {$t('toolLatin')}
   </Button>
-  <Button size="sm" variant="ghost" title={$t('phoneticWordTitle')} disabled={!!working} onclick={() => apply('phonetic', 'word')}>
+  <Button size="sm" variant="ghost" title={$t('phoneticWordTitle')} disabled={!!working || running} onclick={() => apply('phonetic', 'word')}>
     <span class="mono">/ˈ/</span> {$t('toolPhonetic')}
   </Button>
 
   <div class="wrap">
-    <Button size="sm" variant="ghost" icon="chevronDown" title={$t('menuSection')} onclick={() => (toolOpen = !toolOpen, aiOpen = false)} />
-    {#if toolOpen}
+    <Button size="sm" variant="ghost" icon="chevronDown" title={$t('menuSection')} disabled={!!working || running} onclick={() => (toolOpen = !toolOpen, aiOpen = false)} />
+    {#if toolOpen && !running}
       <div class="menu">
         <div class="mh">{$t('menuSection')}</div>
         <button onclick={() => apply('nikud', 'all')}>נ׳ {$t('toolNikud')}</button>

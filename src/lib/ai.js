@@ -79,6 +79,17 @@ export async function generate(fields, onDelta, { signal } = {}) {
   }
 }
 
+/** wait for a promise only until the signal is aborted (for steps that cannot be cancelled themselves) */
+export function orAbort(promise, signal) {
+  if (!signal) return promise;
+  return new Promise((ok, no) => {
+    const stop = () => no(Object.assign(new Error('aborted'), { code: 'aborted' }));
+    if (signal.aborted) return stop();
+    signal.addEventListener('abort', stop, { once: true });
+    promise.then(ok, no).finally(() => signal.removeEventListener('abort', stop));
+  });
+}
+
 export async function health() {
   try { return await (await fetch('/api/generate?action=health')).json(); } catch { return { ok: false }; }
 }

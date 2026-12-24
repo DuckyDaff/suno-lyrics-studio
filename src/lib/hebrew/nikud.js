@@ -275,7 +275,8 @@ async function nakdanLineRetry(line, voice) {
  * Vocalize a whole Suno-formatted lyrics text. Section tags, TITLE:/STYLE: lines and
  * lines without Hebrew are left untouched. Pass 1 sends everything in one request;
  * pass 2 re-runs (sequentially, with a retry) any line that still has bare Hebrew words,
- * so a hiccup at Dicta cannot leave half a song unvocalized. onProgress(done, total).
+ * so a hiccup at Dicta cannot leave half a song unvocalized. When three lines in a row fail the service is
+ * down, and the rest stays bare rather than keeping everyone waiting. onProgress(done, total).
  */
 export async function nikudLyrics(text, onProgress, voice = songVoice()) {
   const lines = String(text || '').replace(/\r/g, '').split('\n');
@@ -291,9 +292,10 @@ export async function nikudLyrics(text, onProgress, voice = songVoice()) {
   // pass 2: whatever is still bare, line by line
   const left = idx.filter(i => lineNeedsNikud(lines[i]));
   onProgress?.(idx.length - left.length, idx.length);
-  let k = 0;
+  let k = 0, failed = 0;
   for (const i of left) {
-    try { lines[i] = keepVocalized(lines[i], await nakdanLineRetry(stripNikud(lines[i]), voice)); } catch {}
+    if (failed === 3) break;
+    try { lines[i] = keepVocalized(lines[i], await nakdanLineRetry(stripNikud(lines[i]), voice)); failed = 0; } catch { failed++; }
     onProgress?.(idx.length - left.length + (++k), idx.length);
   }
   return lines.join('\n');

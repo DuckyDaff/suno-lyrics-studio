@@ -27,7 +27,8 @@
   let fusion = $state(false);
   let showHistory = $state(false);
   let exOpen = $state(false);
-  let aiBusy = $state(false);
+  let aiFor = $state('');            // id of the song a Style is being written for
+  const aiBusy = $derived(aiFor === $song.id);
   let draft = $state('');
   let err = $state('');
   let ctrl = null;
@@ -44,8 +45,9 @@
 
   async function ai() {
     if (aiBusy) { ctrl?.abort(); return; }
-    if ($busy) return;
-    err = ''; aiBusy = true; draft = '';
+    if ($busy || aiFor) return;
+    const songId = $song.id, form = $g.form, sound = sig;
+    err = ''; aiFor = songId; draft = '';
     ctrl = new AbortController();
     const before = $song.style;
     pushHistory(before, $t('sbBefore'));
@@ -54,13 +56,14 @@
       const r = await generate(fields, (_, full) => { draft = full; }, { signal: ctrl.signal });
       const text = r.text.trim().replace(/^["'`]+|["'`]+$/g, '').replace(/\s*\n+\s*/g, ' ');
       if (!text) return;
-      const out = sig ? mergeTags(sig, text) : text;
+      const out = sound ? mergeTags(sound, text) : text;
+      pushHistory(out, '✨ ' + (form || 'AI'));
+      if ($song.id !== songId) return toast($t('sbLeft'), '', 6000);      // written for the song that was left
       actions.setStyle(out);
-      pushHistory(out, '✨ ' + ($g.form || 'AI'));
       tagSong();
     } catch (e) {
       if (e.code !== 'aborted') err = $t('aiErr_' + e.code) !== 'aiErr_' + e.code ? $t('aiErr_' + e.code) : $t('aiErr_api_error');
-    } finally { aiBusy = false; draft = ''; ctrl = null; }
+    } finally { aiFor = ''; draft = ''; ctrl = null; }
   }
 
   function restore(h) { pushHistory($song.style, $t('sbBefore')); actions.setStyle(h.text); showHistory = false; }

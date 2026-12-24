@@ -1,5 +1,5 @@
 <script>
-  import { actions } from '../../lib/song.js';
+  import { song, actions } from '../../lib/song.js';
   import { activeSectionId } from '../../lib/ui.js';
   import { sectionColor } from '../../lib/sections.js';
   import { t } from '../../lib/i18n.js';
@@ -12,19 +12,22 @@
   import { letterAtCaret } from '../../lib/hebrew/letterNikud.js';
   import { NIKUD_RE } from '../../lib/hebrew/nikud.js';
   import { synMarks, markRuns } from '../../lib/synonyms.js';
-  import { runSectionOp, arrangeSection } from '../../lib/sectionWrite.js';
+  import { runSection, arrangeSection, sectionRun, stopSection } from '../../lib/sectionWrite.js';
   import { busy } from '../../lib/ai.js';
+  import { passBusy } from '../../lib/sectionPass.js';
   import { toast } from '../../lib/toast.js';
 
   let { sec, index, total } = $props();
   let ta = $state(null);
   let editingName = $state(false);
   let pop = $state(null);        // letter hit for the nikud popover
+  let popText = $state('');      // the text its positions belong to
+  let popWrites = false;         // the next input event comes from the popover itself
   let popNode = $state(null);
 
   /* click on a Hebrew letter in a vocalized word (or with the nikud keyboard open / Alt) → popover */
   function onTaClick(e) {
-    if (!ta) return;
+    if (!ta || run) return;
     const v = ta.value, i = ta.selectionStart;
     if (ta.selectionStart !== ta.selectionEnd) { pop = null; return; }
     const hit = letterAtCaret(v, i);
@@ -33,7 +36,7 @@
     while (a > 0 && /[א-תְ-ׇֽֿׁׂ]/.test(v[a - 1])) a--;
     while (b < v.length && /[א-תְ-ׇֽֿׁׂ]/.test(v[b])) b++;
     const wordHasNikud = NIKUD_RE.test(v.slice(a, b));
-    if (wordHasNikud || $kbdFor === sec.id || e.altKey) pop = hit; else pop = null;
+    if (wordHasNikud || $kbdFor === sec.id || e.altKey) { popText = v; pop = hit; } else pop = null;
   }
   function onDocDown(e) { if (pop && popNode && !popNode.contains(e.target) && e.target !== ta) pop = null; }
   $effect(() => { document.addEventListener('mousedown', onDocDown); return () => document.removeEventListener('mousedown', onDocDown); });
@@ -49,18 +52,18 @@
   const empty = $derived(!(sec.text || '').trim());
   const instrumental = $derived(/instrumental|no vocals/i.test(sec.name));
   let hint = $state('');
-  let writing = $state(false);
-  let wAbort = null;
-  async function writeIt() {
-    if (writing) { wAbort?.abort(); return; }
-    writing = true; wAbort = new AbortController();
-    try {
-      await runSectionOp(sec, 'write', { hint, signal: wAbort.signal });
-      hint = '';
-      toast($t('aiDone'), 'success');
-    } catch (e) {
-      if (e.code !== 'aborted') toast($t('aiErr_' + e.code) !== 'aiErr_' + e.code ? $t('aiErr_' + e.code) : $t('aiErr_api_error'), 'error');
-    } finally { writing = false; }
+  async function writeIt() { if (await runSection(sec, 'write', { hint })) hint = ''; }
+
+  /* Claude is working on this section: the new text shows here as a draft, the song keeps the words until it is done */
+  const run = $derived($sectionRun?.secId === sec.id && $sectionRun.songId === $song.id ? $sectionRun : null);
+  const view = $derived(run?.draft || sec.text);
+  /* the text was changed by something else (a pass, a word tool, another device): the letter is not there any more */
+  $effect(() => { if (pop && (run || sec.text !== popText)) pop = null; });
+  function onInput(e) {
+    if (run) return;
+    if (popWrites) popText = e.target.value; else pop = null;
+    popWrites = false;
+    actions.setText(sec.id, e.target.value); resize();
   }
 
   /* 🧩 arrange: fix the section's structure (and split it into its real parts) */
@@ -73,6 +76,7 @@
       toast(r.parts > 1 ? $t('arrSplit', { n: r.parts }) : $t('arrDone'), 'success');
     } catch (e) {
       if (e.code === 'changed') toast($t('arrChanged'), 'error', 5000);
+      else if (e.code === 'stream_lost') toast(`${$t('secLost')}. ${$t('secKept')}`, 'error', 5000);
       else if (e.code !== 'aborted') toast($t('aiErr_' + e.code) !== 'aiErr_' + e.code ? $t('aiErr_' + e.code) : $t('aiErr_api_error'), 'error');
     } finally { arranging = false; }
   }
@@ -82,10 +86,10 @@
     ta.style.height = 'auto';
     ta.style.height = ta.scrollHeight + 'px';
   }
-  $effect(() => { sec.text; resize(); });
+  $effect(() => { view; resize(); });
 </script>
 
-<article class="card" class:active style="--c:{color}">
+<article class="card" class:active class:running={run} style="--c:{color}">
   <header>
     {#if editingName}
       <input class="name mono" value={sec.name} use:focus
@@ -95,8 +99,8 @@
       <button class="badge mono" onclick={() => (editingName = true)} title={sec.name}>[{sec.name}]</button>
     {/if}
     <span class="meta">{lines} {$t('lines')} · {(sec.text || '').length} {$t('chars')}</span>
-    {#if !empty || arranging}
-      <button class="arr" onclick={arrangeIt} disabled={arranging || $busy} title={$t('arrTitle')}>
+    {#if (!empty || arranging) && !run}
+      <button class="arr" onclick={arrangeIt} disabled={arranging || $busy || !!$sectionRun || !!$passBusy} title={$t('arrTitle')}>
         {#if arranging}<span class="spin"></span> {$t('arrBusy')}{:else}🧩 {$t('arrRun')}{/if}
       </button>
     {/if}
@@ -111,30 +115,31 @@
   </header>
 
   <div class="tawrap">
-    {#if marks}<div class="hl" dir={sec.dir} aria-hidden="true">{#each marks as r}{#if r.hit}<mark>{r.s}</mark>{:else}{r.s}{/if}{/each}</div>{/if}
-    <textarea bind:this={ta} data-sec={sec.id} rows="3" dir={sec.dir} value={sec.text}
+    {#if marks && !run}<div class="hl" dir={sec.dir} aria-hidden="true">{#each marks as r}{#if r.hit}<mark>{r.s}</mark>{:else}{r.s}{/if}{/each}</div>{/if}
+    <textarea bind:this={ta} data-sec={sec.id} rows="3" dir={sec.dir} value={view} readonly={!!run}
               placeholder={$t('lyricsPlaceholder')}
-              oninput={e => { actions.setText(sec.id, e.target.value); resize(); }}
+              oninput={onInput}
               onclick={onTaClick}
               onkeydown={e => { if (pop && (e.key === 'Escape' || e.key.length === 1 || e.key === 'Backspace')) pop = null; }}
               onfocus={() => activeSectionId.set(sec.id)}></textarea>
   </div>
-  {#if (empty || writing) && !instrumental}
+  {#if run}
     <div class="write">
-      <button class="wbtn" onclick={writeIt} disabled={$busy && !writing} title={$t('secWriteTitle')}>
-        {#if writing}<span class="spin"></span> {$t('secWriting')}{:else}✨ {$t('secWrite')}{/if}
-      </button>
-      {#if !writing}
-        <input class="hint" dir="auto" bind:value={hint} placeholder={$t('secWriteHint')}
-               onkeydown={e => { if (e.key === 'Enter') writeIt(); }} />
-      {/if}
+      <span class="prog"><span class="spin"></span> {$t(run.step === 'nikud' ? 'aiNikud' : 'secWorking')}</span>
+      <button class="wbtn stop" onclick={stopSection}>{$t('aiStop')}</button>
+    </div>
+  {:else if empty && !instrumental}
+    <div class="write">
+      <button class="wbtn" onclick={writeIt} disabled={$busy || !!$sectionRun || !!$passBusy} title={$t('secWriteTitle')}>✨ {$t('secWrite')}</button>
+      <input class="hint" dir="auto" bind:value={hint} placeholder={$t('secWriteHint')}
+             onkeydown={e => { if (e.key === 'Enter') writeIt(); }} />
     </div>
   {/if}
-  {#if pop}<div bind:this={popNode}><NikudPop {ta} hit={pop} onclose={() => (pop = null)} /></div>{/if}
+  {#if pop}<div bind:this={popNode}><NikudPop {ta} hit={pop} onwrite={() => (popWrites = true)} onclose={() => (pop = null)} /></div>{/if}
 
-  <HomographBar {sec} />
+  {#if !run}<HomographBar {sec} />{/if}
   {#if active}<WordTools {sec} />{/if}
-  {#if $kbdFor === sec.id}<NikudKeyboard getTa={() => ta} onclose={() => kbdFor.set(null)} />{/if}
+  {#if $kbdFor === sec.id && !run}<NikudKeyboard getTa={() => ta} onclose={() => kbdFor.set(null)} />{/if}
 </article>
 
 <style>
@@ -164,6 +169,10 @@
   .wbtn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 800; color: var(--accent); background: var(--accent-bg); border: 1px solid var(--accent-bd); }
   .wbtn:hover:not(:disabled) { border-color: var(--accent); }
   .wbtn:disabled { opacity: .6; }
+  .wbtn.stop { color: var(--err); background: transparent; border-color: color-mix(in srgb, var(--err) 45%, transparent); }
+  .prog { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-xs); font-weight: 700; color: var(--accent); }
+  .card.running { border-color: var(--accent-bd); border-inline-start-color: var(--c); }
+  .card.running textarea { color: var(--tx1); }
   .hint { flex: 1; min-width: 160px; font-size: var(--fs-xs); padding: 6px 10px; border-radius: 999px; background: var(--bg2); border: 1px solid var(--line2); color: var(--tx0); outline: none; }
   .hint:focus { border-color: var(--accent); }
   .spin { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--accent); border-top-color: transparent; animation: spin .8s linear infinite; }

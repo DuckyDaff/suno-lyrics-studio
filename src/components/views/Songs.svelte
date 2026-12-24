@@ -1,7 +1,8 @@
 <script>
   import { song } from '../../lib/song.js';
   import { songList, songs, openSong, newSong, duplicateSong, deleteSong, saveVersion, restoreVersion, deleteVersion } from '../../lib/songs.js';
-  import { syncState, lastSync, pullAll } from '../../lib/sync.js';
+  import { syncState, syncFailed, lastSync, pullAll } from '../../lib/sync.js';
+  import { carryToNewSong } from '../../lib/session.js';
   import { view, homographs, modal } from '../../lib/ui.js';
   import { t } from '../../lib/i18n.js';
   import { toast } from '../../lib/toast.js';
@@ -28,10 +29,10 @@
   const preview = s => (s.sections || []).map(x => (x.text || '').trim()).filter(Boolean).join(' / ').slice(0, 140);
 
   function open(id) { openSong(id); homographs.set(new Map()); view.set('editor'); }
-  function create() { newSong(); homographs.set(new Map()); view.set('editor'); toast($t('toastNew'), 'success'); }
+  function create() { carryToNewSong(); newSong(); homographs.set(new Map()); view.set('editor'); toast($t('toastNew'), 'success'); }
   function del(s) { if (!confirm($t('confirmDelete').replace('{t}', s.title || $t('untitled')))) return; deleteSong(s.id); toast($t('toastDeleted')); }
   function dup(id) { duplicateSong(id); toast($t('toastDuplicated'), 'success'); }
-  function snap() { saveVersion(); toast($t('toastVersionSaved'), 'success'); }
+  function snap() { saveVersion() ? toast($t('toastVersionSaved'), 'success') : toast($t('toastEmpty'), 'error'); }
   function restore(id, ts) { if (restoreVersion(id, ts)) { homographs.set(new Map()); view.set('editor'); toast($t('toastRestoredVersion'), 'success'); } }
   const versionsOf = id => ($songs.find(x => x.id === id)?.versions) || [];
 </script>
@@ -45,6 +46,11 @@
       {#if $syncState === 'error' || $syncState === 'off'}<button class="link" onclick={pullAll}>{$t('syncRetry')}</button>{/if}
     </div>
   </header>
+  {#if $syncFailed.length}
+    <ul class="fail">
+      {#each $syncFailed as f (f.id)}<li>{$t(f.code === 'too_large' ? 'syncTooBig' : 'syncOneFail', { t: f.title || $t('untitled') })}</li>{/each}
+    </ul>
+  {/if}
 
   <div class="tools">
     <div class="search"><Icon name="search" size={14} /><input placeholder={$t('searchSongs')} bind:value={q} /></div>
@@ -95,7 +101,7 @@
             {#each versionsOf(s.id) as v (v.ts)}
               <li>
                 <span class="vt">{new Date(v.ts).toLocaleString()}</span>
-                <span class="vn faint">{v.title || $t('untitled')} · {(v.sections || []).length} {$t('sectionsN')}</span>
+                <span class="vn faint">{#if v.auto}<b>{$t('autoVersion')}</b> · {/if}{v.title || $t('untitled')} · {(v.sections || []).length} {$t('sectionsN')}</span>
                 <Button size="sm" onclick={() => restore(s.id, v.ts)}>{$t('restore')}</Button>
                 <Button variant="ghost" size="sm" icon="x" onclick={() => deleteVersion(s.id, v.ts)} />
               </li>
@@ -117,6 +123,7 @@
   .sync.syncing .dot { background: var(--warn); animation: pulse 1s infinite; }
   .sync.error .dot { background: var(--err); }
   @keyframes pulse { 50% { opacity: .3; } }
+  .fail { list-style: none; display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; border-radius: var(--r2); font-size: var(--fs-xs); line-height: 1.5; color: var(--tx0); background: color-mix(in srgb, var(--err) 10%, transparent); border: 1px solid color-mix(in srgb, var(--err) 40%, transparent); }
   .link { color: var(--accent); font-weight: 700; text-decoration: underline; font-size: var(--fs-xs); }
   .tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .search { flex: 1; min-width: 180px; display: flex; align-items: center; gap: 8px; padding: 0 12px; height: 36px; border-radius: var(--r2); background: var(--bg2); border: 1px solid var(--line); color: var(--tx2); }

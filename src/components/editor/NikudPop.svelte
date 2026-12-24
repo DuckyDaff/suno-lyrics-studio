@@ -5,7 +5,7 @@
   import { VOWELS, HATAFS, compose, writeMarks, caretCoords, isGuttural, isShin, isVav, canDagesh } from '../../lib/hebrew/letterNikud.js';
   import { lang, t } from '../../lib/i18n.js';
 
-  let { ta, hit: initial, onclose } = $props();
+  let { ta, hit: initial, onclose, onwrite } = $props();
   let hit = $state(initial);
   $effect(() => { hit = initial; });
 
@@ -19,8 +19,8 @@
   const glyph = m => hit.letter + m;
   const nm = v => ($lang === 'he' ? v.name : v.en);
 
-  function set(patch) { hit = writeMarks(ta, hit, compose({ ...base, vowel: hit.vowel, ...patch })); ta.focus(); }
-  function clear() { hit = writeMarks(ta, hit, ''); ta.focus(); }
+  function set(patch) { onwrite?.(); hit = writeMarks(ta, hit, compose({ ...base, vowel: hit.vowel, ...patch })); ta.focus(); }
+  function clear() { onwrite?.(); hit = writeMarks(ta, hit, ''); ta.focus(); }
 
   // shuruk = vav + dagesh, offered as a vowel for vav
   const vowels = $derived(isVav(hit.letter)

@@ -1,6 +1,6 @@
 <script>
   import { song, actions, hasContent } from '../../lib/song.js';
-  import { newSong } from '../../lib/songs.js';
+  import { newSong, keepVersion } from '../../lib/songs.js';
   import { modal, view, homographs } from '../../lib/ui.js';
   import { parseLyrics, parseWild } from '../../lib/lyricsParse.js';
   import { t } from '../../lib/i18n.js';
@@ -35,6 +35,7 @@
     if (!parsed.secs.length) return toast($t('importEmpty'), 'error');
     if (mode === 'new') { newSong(); homographs.set(new Map()); }
     if (mode === 'replace' && $hasContent && !confirm($t('confirmImport'))) return;
+    if (mode === 'replace') keepVersion();
     if (mode === 'append') parsed.secs.forEach(s => actions.add(s.name, s.text));
     else actions.replaceAll(parsed.secs, parsed.style || null);
     if (parsed.title && mode !== 'append') actions.setTitle(parsed.title);

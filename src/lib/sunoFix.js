@@ -38,6 +38,7 @@ export async function runSunoFix(lyricsText, ctx = {}, { signal, onDelta } = {})
     keepWords: !!ctx.keepWords, srcLyrics: ctx.srcLyrics || '',
     style: ctx.style || '', form: ctx.form || '', language: ctx.language || '',
     ...(ctx.music ? { music: ctx.music } : {}),
+    ...(ctx.voice != null ? { voice: ctx.voice } : {}),       // the song it was started for, also when another is open now
     artist: null, producerTag: '',
   }, (_, full) => onDelta?.(full), { signal });
   const p = parseFix(r.text);

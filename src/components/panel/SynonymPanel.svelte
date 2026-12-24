@@ -4,7 +4,7 @@
 
   /** info: { changes, on, marked } | null — on: the new words are in the text now; marked: the highlight shows
    *  level: 'words' | 'spelling' | 'phrasing' | 'skeleton' — how far the pass goes */
-  let { info = null, busy = false, disabled = false, level = 'words', onLevel, onRun, onUndo, onRedo, onHide } = $props();
+  let { info = null, busy = false, disabled = false, lock = false, level = 'words', onLevel, onRun, onUndo, onRedo, onHide } = $props();
 
   let open = $state(false);
   const LEVELS = [['words', 'synLvWords'], ['spelling', 'synLvSpelling'], ['phrasing', 'synLvPhrasing'], ['skeleton', 'synLvSkeleton']];
@@ -27,8 +27,8 @@
         {#if made}✓ {$t('synSummary', { n: made })}{:else}✓ {$t('synNone')}{/if}
         <span class="car">{open ? '▴' : '▾'}</span>
       </button>
-      {#if info.on}<button class="lnk" onclick={onUndo} disabled={busy}>↩ {$t('synUndo')}</button>
-      {:else}<button class="lnk" onclick={onRedo} disabled={busy}>↪ {$t('synRedo')}</button>{/if}
+      {#if info.on}<button class="lnk" onclick={onUndo} disabled={busy || lock}>↩ {$t('synUndo')}</button>
+      {:else}<button class="lnk" onclick={onRedo} disabled={busy || lock}>↪ {$t('synRedo')}</button>{/if}
       <span class="sp"></span>
       {#if info.on && info.marked}<button class="lnk" onclick={onHide}>{$t('synHide')}</button>{/if}
     {/if}

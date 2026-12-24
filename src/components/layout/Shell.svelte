@@ -4,6 +4,7 @@
   import { t } from '../../lib/i18n.js';
   import TemplatesModal from '../modals/TemplatesModal.svelte';
   import ImportModal from '../modals/ImportModal.svelte';
+  import PendingModal from '../modals/PendingModal.svelte';
   import { settings } from '../../lib/settings.js';
   import Rail from './Rail.svelte';
   import TopBar from './TopBar.svelte';
@@ -71,6 +72,8 @@
     <div class="sheet"><ExportView modal /></div>
   </div>
 {/if}
+
+<PendingModal />
 
 {#if $modal}
   <div class="overlay" role="presentation" onclick={e => { if (e.target === e.currentTarget) modal.set(''); }}

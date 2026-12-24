@@ -1,5 +1,5 @@
 import { writable, get, derived } from 'svelte/store';
-import { debounce, uid } from './persist.js';
+import { debounce, put, saver, uid } from './persist.js';
 import { nextName } from './sections.js';
 
 const KEY = 'melodraft_v2_song';
@@ -40,19 +40,21 @@ export const song = writable(load() || blankSong());
 export const restoredFromSave = !!load();
 
 /* ── autosave ── */
-const save = debounce(s => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} }, 300);
+const save = saver(s => put(KEY, s), 300);
 song.subscribe(save);
 
 /* ── undo / redo ── */
 const LIMIT = 60;
-let history = [JSON.stringify(get(song))];
+/* a snapshot leaves out updatedAt: the same content is the same step */
+const snapOf = s => { const { updatedAt, ...rest } = s; return JSON.stringify(rest); };
+let history = [snapOf(get(song))];
 let ptr = 0;
 export const canUndo = writable(false);
 export const canRedo = writable(false);
 function syncFlags() { canUndo.set(ptr > 0); canRedo.set(ptr < history.length - 1); }
 
 function commit() {
-  const snap = JSON.stringify(get(song));
+  const snap = snapOf(get(song));
   if (snap === history[ptr]) return;
   history = history.slice(0, ptr + 1);
   history.push(snap);
@@ -62,18 +64,31 @@ function commit() {
 }
 const commitSoon = debounce(commit, 600);
 
+/** the time of an edit: always later than the one before it, also when that came from a device whose clock is ahead */
+export const stamp = prev => Math.max(Date.now(), (prev || 0) + 1);
+
 function restore(i) {
   ptr = i;
-  song.set(JSON.parse(history[ptr]));
+  // undo is an edit too: with its old time the next cloud sync would bring the undone text back
+  song.set({ ...JSON.parse(history[ptr]), updatedAt: stamp(get(song).updatedAt) });
   syncFlags();
 }
-export function undo() { if (ptr > 0) restore(ptr - 1); }
-export function resetHistory() { history = [JSON.stringify(get(song))]; ptr = 0; syncFlags(); }
-export function redo() { if (ptr < history.length - 1) restore(ptr + 1); }
+// commit() first: words typed in the last moment are a step of their own, not lost
+export function undo() { commit(); if (ptr > 0) restore(ptr - 1); }
+/** called whenever another song is opened, so undo never reaches into a different song */
+export function resetHistory() { history = [snapOf(get(song))]; ptr = 0; syncFlags(); }
+export function redo() { commit(); if (ptr < history.length - 1) restore(ptr + 1); }
 
 /* ── mutations ── */
 function mutate(fn, { typing = false } = {}) {
-  song.update(s => { fn(s); s.updatedAt = Date.now(); return s; });
+  if (!typing) commit();          // text typed a moment ago stays a separate undo step
+  // a new object each time: the library, a duplicate or a snapshot may hold the old one
+  song.update(cur => {
+    const s = { ...cur, sections: cur.sections.map(x => ({ ...x })) };
+    fn(s);
+    s.updatedAt = stamp(cur.updatedAt);
+    return s;
+  });
   typing ? commitSoon() : commit();
 }
 
@@ -109,20 +124,46 @@ export const actions = {
     if (i < 0 || j < 0 || j >= s.sections.length) return;
     [s.sections[i], s.sections[j]] = [s.sections[j], s.sections[i]];
   }),
-  /** replace each of the sections `ids` with `parts` ([{ name, text }]), in one undo step */
+  /** replace each of the sections `ids` with `parts` ([{ name, text }]), in one undo step (the first part keeps the id) */
   replaceSections: (ids, parts) => mutate(s => {
     for (const id of ids) {
       const i = s.sections.findIndex(q => q.id === id);
       if (i < 0) continue;
       const dir = s.sections[i].dir;
-      s.sections.splice(i, 1, ...parts.map(p => ({ ...sec(p.name, p.text || ''), dir })));
+      s.sections.splice(i, 1, ...parts.map((p, n) => ({ ...sec(p.name, p.text || ''), dir, ...(n ? {} : { id }) })));
     }
   }),
-  replaceAll: (sections, style) => mutate(s => {
+  /**
+   * Write new text into several sections in one undo step. items: [{ id, was, text }].
+   * A section whose text is no longer `was` (the user edited it meanwhile) or that is gone is left alone.
+   * Returns { done: [ids written], skipped: [ids left alone] }.
+   */
+  putTexts: items => {
+    const secs = get(song).sections, write = [], skipped = [];
+    for (const it of items) {
+      const x = secs.find(q => q.id === it.id);
+      if (x && (x.text || '') === it.text) continue;           // it holds these words already
+      if (!x || (it.was != null && (x.text || '') !== it.was)) skipped.push(it.id);
+      else write.push(it);
+    }
+    if (write.length) mutate(s => { for (const it of write) s.sections.find(q => q.id === it.id).text = it.text; });
+    return { done: write.map(it => it.id), skipped };
+  },
+  /** put these exact sections (ids, direction) back */
+  setSections: sections => mutate(s => { s.sections = sections.map(x => ({ ...x })); }),
+  /** extra: { title, artist } — set in the same undo step */
+  replaceAll: (sections, style, extra = {}) => mutate(s => {
     s.sections = sections.map(x => sec(x.name, x.text || ''));
     if (style != null) s.style = style;
+    if (extra.title) s.title = extra.title;
+    if (extra.artist) s.artist = { id: extra.artist.id, name: extra.artist.name, emoji: extra.artist.emoji || '🎧' };
   }),
-  newSong: () => { song.set(blankSong()); commit(); },
+  /** add sections at the end of the song, in one undo step */
+  appendAll: (sections, extra = {}) => mutate(s => {
+    for (const x of sections) s.sections.push(sec(nextName(s.sections, x.name), x.text || ''));
+    if (extra.title) s.title = extra.title;
+    if (extra.artist) s.artist = { id: extra.artist.id, name: extra.artist.name, emoji: extra.artist.emoji || '🎧' };
+  }),
 };
 
 export const hasContent = derived(song, s =>

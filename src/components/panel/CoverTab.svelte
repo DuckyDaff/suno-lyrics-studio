@@ -1,19 +1,20 @@
 <script>
+  import { onDestroy } from 'svelte';
   /** 🎤 Cover: take an existing song (library / pasted / idea) and re-imagine it. */
-  import { song, actions } from '../../lib/song.js';
-  import { songList, songs, newSong, openSong } from '../../lib/songs.js';
+  import { song } from '../../lib/song.js';
+  import { songList } from '../../lib/songs.js';
+  import { insertCover } from '../../lib/pending.js';
   import { settings, setSetting } from '../../lib/settings.js';
-  import { coverState as cv, setCover, resetCover } from '../../lib/coverState.js';
+  import { coverState as cv, coverStep, coverAbort, coverErr, setCover, resetCover, aside, bringBack, swap, resultOf } from '../../lib/coverState.js';
   import { RECIPES, TOUCH, COVER_LANGS, recipe as getRecipe, touch as getTouch } from '../../lib/coverRecipes.js';
   import { GENRES, GENRE_GROUPS } from '../../lib/data/genres.js';
-  import { generate, busy, phase } from '../../lib/ai.js';
-  import { parseLyrics, parseWild, parseLines } from '../../lib/lyricsParse.js';
+  import { generate, busy, phase, orAbort } from '../../lib/ai.js';
+  import { parseWild, parseLines } from '../../lib/lyricsParse.js';
   import { buildLyrics } from '../../lib/suno.js';
   import { nikudLyrics, unvocalizedWords, HEBREW_RE } from '../../lib/hebrew/nikud.js';
   import { copyText } from '../../lib/clipboard.js';
   import { toast } from '../../lib/toast.js';
   import { t } from '../../lib/i18n.js';
-  import { homographs } from '../../lib/ui.js';
   import { ORIGINAL } from '../../lib/data/languages.js';
   import SunoFixPanel from './SunoFixPanel.svelte';
   import { runSunoFix } from '../../lib/sunoFix.js';
@@ -21,10 +22,11 @@
   import Icon from '../ui/Icon.svelte';
 
   let { wide = false } = $props();
-  let error = $state('');
+  let onScreen = true;
+  onDestroy(() => (onScreen = false));
   let ideasBusy = $state(false);
-  let nikudBusy = $state(false);
-  let ctrl = null;
+  const nikudBusy = $derived($coverStep === 'nikud');
+  const fixBusy = $derived($coverStep === 'fix');
 
   const rec = $derived(getRecipe($cv.recipe));
   const lib = $derived($songList);
@@ -35,8 +37,8 @@
   const hasSource = $derived($cv.source === 'idea' ? !!$cv.idea.trim() : !!srcLyrics.trim());
   const targetLabel = $derived($cv.targetText.trim() || GENRES.find(g => g.id === $cv.targetFamily)?.label || '');
   const wild = $derived($cv.outMode === 'cover' ? parseWild($cv.output) : { title: '', style: '', lyrics: '' });
-  const ideas = $derived($cv.outMode === 'ideas' ? parseLines($cv.output) : []);
-  const bare = $derived(!$busy && !nikudBusy && $cv.outMode === 'cover' ? unvocalizedWords(wild.lyrics).length : 0);
+  const ideas = $derived(parseLines($cv.dirs));
+  const bare = $derived(!$coverStep && $cv.outMode === 'cover' ? unvocalizedWords(wild.lyrics).length : 0);
 
   function fields(mode) {
     const r = getRecipe($cv.recipe), tc = getTouch($cv.touch);
@@ -56,10 +58,14 @@
     };
   }
   async function run() {
-    if ($busy) { ctrl?.abort(); return; }
+    if ($coverStep) { coverAbort.current?.abort(); return; }
+    if ($busy) return;
     if (!hasSource) return toast($t('cvNoSource'), 'error');
-    error = ''; setCover({ output: '', outMode: 'cover', fix: null });
-    ctrl = new AbortController();
+    coverErr.set('');
+    const voice = $song.voice || '';
+    // the cover before this one is kept (↩), and comes back by itself when nothing new was written
+    setCover({ ...aside($cv), output: '', outMode: 'cover', fix: null, applied: false, at: Date.now(), forSong: $song.id });
+    const ctrl = coverAbort.current = new AbortController(); coverStep.set('write');
     try {
       const r = await generate(fields('coverSong'), (_, full) => setCover({ output: full }), { signal: ctrl.signal });
       let text = r.text;
@@ -68,75 +74,86 @@
         try { text = await fixCover(text, ctrl.signal); }
         catch (e) { if (e.code !== 'aborted') toast($t('fxFail'), 'error', 5000); }
       }
-      if ($settings.autoNikud && HEBREW_RE.test(text)) { nikudBusy = true; try { text = await nikudLyrics(text); } catch {} nikudBusy = false; }
       setCover({ output: text });
-    } catch (e) { if (e.code !== 'aborted') error = ($t('aiErr_' + e.code) !== 'aiErr_' + e.code ? $t('aiErr_' + e.code) : $t('aiErr_api_error')) + (e.detail ? ' — ' + e.detail : ''); }
-    finally { ctrl = null; }
+      if ($settings.autoNikud && HEBREW_RE.test(text) && !ctrl.signal.aborted) { coverStep.set('nikud'); try { text = await orAbort(nikudLyrics(text, null, voice), ctrl.signal); } catch {} }
+      setCover({ output: text });
+    } catch (e) {
+      if (e.partial) setCover({ output: e.partial });
+      if (e.code !== 'aborted') {
+        const msg = $t('aiErr_' + e.code) !== 'aiErr_' + e.code ? $t('aiErr_' + e.code) : $t('aiErr_api_error');
+        coverErr.set(msg + (e.detail ? ' — ' + e.detail : ''));
+        if (!onScreen) toast(msg + (bringBack($cv) ? '. ' + $t('genBack') : ''), 'error', 6000);
+      }
+    }
+    finally {
+      coverAbort.current = null; coverStep.set('');
+      if (!$cv.output.trim()) setCover(bringBack($cv) || { outMode: '', applied: true });
+    }
   }
+  /** ↩ the cover before this one (press again to go forward) */
+  function swapPrev() { if ($cv.prev && !$coverStep) setCover(swap($cv)); }
+  /** 6 directions: shown next to the cover, never instead of it */
   async function suggest() {
-    if (ideasBusy || $busy) return;
+    if (ideasBusy || $busy || $coverStep) return;
     if (!hasSource) return toast($t('cvNoSource'), 'error');
-    ideasBusy = true; setCover({ output: '', outMode: 'ideas' });
-    try { const r = await generate({ ...fields('coverIdeas'), model: 'fast' }, (_, full) => setCover({ output: full })); setCover({ output: r.text }); }
-    catch (e) { if (e.code !== 'aborted') toast($t('aiErr_api_error'), 'error'); }
+    const before = $cv.dirs;
+    ideasBusy = true; setCover({ dirs: '' });
+    try { const r = await generate({ ...fields('coverIdeas'), model: 'fast' }, (_, full) => setCover({ dirs: full })); setCover({ dirs: r.text }); }
+    catch (e) { if (before.trim()) setCover({ dirs: before }); if (e.code !== 'aborted') toast($t('aiErr_api_error'), 'error'); }
     finally { ideasBusy = false; }
   }
   /* ── 🗣 prepare for Suno: spelling for Suno, and the original song's line lengths ── */
-  let fixBusy = $state(false);
   async function fixCover(full, signal) {
     const w = parseWild(full);
-    fixBusy = true;
-    try {
-      const r = await runSunoFix(w.lyrics || full, {
+    coverStep.set('fix');
+    const r = await runSunoFix(w.lyrics || full, {
         keepWords: $cv.touch === 'keep', srcLyrics: $cv.touch === 'rewrite' ? '' : srcLyrics,
         style: w.style, form: '', language: $cv.language === ORIGINAL ? '' : $cv.language,
       }, { signal });
-      setCover({ fix: { before: full, changes: r.changes } });
-      return `TITLE: ${w.title}\nSTYLE: ${w.style}\n\n${r.lyrics}`;
-    } finally { fixBusy = false; }
+    setCover({ fix: { before: full, changes: r.changes } });
+    return `TITLE: ${w.title}\nSTYLE: ${w.style}\n\n${r.lyrics}`;
   }
   async function fixOut() {
-    if ($busy || fixBusy) return;
-    ctrl = new AbortController();
+    if ($busy || $coverStep) return;
+    const ctrl = coverAbort.current = new AbortController();
     try {
-      let text = await fixCover($cv.output, ctrl.signal);
-      if ($settings.autoNikud && HEBREW_RE.test(text)) { nikudBusy = true; try { text = await nikudLyrics(text); } catch {} nikudBusy = false; }
-      setCover({ output: text });
+      const was = $cv.output, voice = $song.voice || '';
+      let text = await fixCover(was, ctrl.signal);
+      if ($settings.autoNikud && HEBREW_RE.test(text)) { coverStep.set('nikud'); try { text = await orAbort(nikudLyrics(text, null, voice), ctrl.signal); } catch {} }
+      setCover({ output: text, ...(text !== was ? { applied: false, forSong: $song.id, at: Date.now() } : {}) });
       toast($t('fxDone'), 'success');
     } catch (e) { if (e.code !== 'aborted') toast($t('fxFail'), 'error', 5000); }
-    finally { ctrl = null; }
+    finally { coverAbort.current = null; coverStep.set(''); }
   }
-  function revertFix() { if (!$cv.fix?.before) return; setCover({ output: $cv.fix.before, fix: null }); }
+  function revertFix() { if (!$cv.fix?.before) return; setCover({ output: $cv.fix.before, fix: null, applied: false, forSong: $song.id, at: Date.now() }); }
   /* ↺ reset: an empty Cover form and no result */
   function resetAll() {
-    if ($busy || ideasBusy) return;
+    if ($busy || ideasBusy || $coverStep) return;
     if (!confirm($t('resetConfirmCover'))) return;
-    resetCover(); error = '';
+    resetCover(); coverErr.set('');
     toast($t('resetDone'), 'success');
   }
-  function useIdea(line) { setCover({ recipe: 'free', notes: line, outMode: '', output: '' }); toast($t('cvUseIdea'), 'success'); }
+  function useIdea(line) { setCover({ recipe: 'free', notes: line, dirs: '' }); toast($t('cvUseIdea'), 'success'); }
 
   function applyNew() {
-    const secs = parseLyrics(wild.lyrics); if (!secs.length) return toast($t('toastNothing'), 'error');
-    const of = srcSong ? { id: srcSong.id, title: srcSong.title } : srcTitle ? { title: srcTitle } : null;
-    const voice = $song.voice || '';
-    newSong(); homographs.set(new Map());
-    if (voice) actions.setVoice(voice);
-    actions.replaceAll(secs, wild.style || null);
-    actions.setTitle(wild.title || (srcTitle ? `${srcTitle} (${rec.he})` : ''));
-    if (of) song.update(s => ({ ...s, coverOf: of }));
+    if (!insertCover()) return toast($t('toastNothing'), 'error');
     toast($t('cvSaved'), 'success');
   }
   function applyReplace() {
-    const secs = parseLyrics(wild.lyrics); if (!secs.length) return toast($t('toastNothing'), 'error');
-    if (!confirm($t('confirmTemplate'))) return;
-    actions.replaceAll(secs, wild.style || null); if (wild.title) actions.setTitle(wild.title);
-    toast($t('toastAppliedLyrics', { n: secs.length }), 'success');
+    if (!wild.lyrics.trim()) return toast($t('toastNothing'), 'error');
+    if (!confirm($t('cvReplaceConfirm'))) return;
+    toast($t('toastReplacedLyrics', { n: insertCover({ replace: true }) }), 'success', 4000);
   }
   async function copyOut() { (await copyText([wild.style, wild.lyrics].filter(Boolean).join('\n\n'))) ? toast($t('toastAllCopied'), 'success') : toast($t('toastCopyFail'), 'error'); }
-  async function vocalize() { nikudBusy = true; try { const w = parseWild($cv.output); const l = await nikudLyrics(w.lyrics); setCover({ output: `TITLE: ${w.title}\nSTYLE: ${w.style}\n\n${l}` }); } catch {} nikudBusy = false; }
+  async function vocalize() {
+    if ($coverStep) return;
+    const ctrl = coverAbort.current = new AbortController();
+    coverStep.set('nikud');
+    try { const w = parseWild($cv.output); const l = await orAbort(nikudLyrics(w.lyrics), ctrl.signal); if (l !== w.lyrics) setCover({ output: `TITLE: ${w.title}\nSTYLE: ${w.style}\n\n${l}`, applied: false, forSong: $song.id, at: Date.now() }); } catch {}
+    coverAbort.current = null; coverStep.set('');
+  }
   /* wide layout: no empty result column until there is a result */
-  const hasResult = $derived(!!($cv.output || $busy || ideasBusy || error || nikudBusy || fixBusy));
+  const hasResult = $derived(!!($cv.output || $cv.dirs || $coverStep || ideasBusy || $coverErr));
   const groups = GENRE_GROUPS.map(g => ({ g, items: GENRES.filter(x => x.group === g) }));
 </script>
 
@@ -204,42 +221,49 @@
 
     <label class="fxchk" title={$t('fxTitle')}><input type="checkbox" checked={$settings.autoSunoFix} onchange={e => setSetting('autoSunoFix', e.target.checked)} /> 🗣 {$t('fxAutoCover')}</label>
     <div class="actions">
-      <Button variant={$busy ? 'danger' : 'primary'} icon="sparkles" onclick={run}>{$busy ? $t('aiStop') : $t('cvRun')}</Button>
-      <Button variant="ghost" onclick={suggest} disabled={ideasBusy || $busy}>💡 {ideasBusy ? $t('cvIdeasBusy') : $t('cvIdeas')}</Button>
+      <Button variant={$coverStep ? 'danger' : 'primary'} icon="sparkles" onclick={run} disabled={$busy && !$coverStep}>{$coverStep ? $t('aiStop') : $t('cvRun')}</Button>
+      <Button variant="ghost" onclick={suggest} disabled={ideasBusy || $busy || !!$coverStep}>💡 {ideasBusy ? $t('cvIdeasBusy') : $t('cvIdeas')}</Button>
       <span class="grow"></span>
-      <Button variant="ghost" onclick={resetAll} disabled={$busy || ideasBusy} title={$t('resetTitleCover')}>↺ {$t('reset')}</Button>
+      <Button variant="ghost" onclick={resetAll} disabled={$busy || ideasBusy || !!$coverStep} title={$t('resetTitleCover')}>↺ {$t('reset')}</Button>
     </div>
-    {#if error}<div class="err"><Icon name="alert" size={14} /> {error}</div>{/if}
+    {#if $cv.prev && !$cv.output && !$coverStep}<p class="faint small"><button class="linkBtn" title={$t('aiPrevTitle')} onclick={swapPrev}>↩ {$t('aiPrevBack')}</button></p>{/if}
+    {#if $coverErr}<div class="err"><Icon name="alert" size={14} /> {$coverErr}</div>{/if}
   </div>
 
   <div class="result">
-    {#if $cv.output || $busy || ideasBusy}
+    {#if $cv.dirs || ideasBusy}
       <section class="out">
         <div class="hd">
-          <span class="lbl">{$t('cvResult')} {#if fixBusy}<span class="ph">🗣 {$t('fxBusy')}</span>{:else if nikudBusy}<span class="ph">{$t('aiNikud')}</span>{:else if $busy || ideasBusy}<span class="ph">{$phase === 'writing' ? $t('aiWriting') : $t('aiConnecting')}</span>{/if}</span>
-          {#if bare}<button class="nkBtn" onclick={vocalize}>נ׳ {$t('aiNikudAll')} <span class="n">{bare}</span></button>{/if}
-          <Button size="sm" variant="ghost" icon="copy" title={$t('copy')} onclick={copyOut} />
-          <Button size="sm" variant="ghost" icon="x" title={$t('clear')} onclick={() => setCover({ output: '', outMode: '' })} disabled={$busy} />
+          <span class="lbl">{$t('cvIdeas')} {#if ideasBusy}<span class="ph">{$t('cvIdeasBusy')}</span>{/if}</span>
+          <Button size="sm" variant="ghost" icon="x" title={$t('clear')} onclick={() => setCover({ dirs: '' })} disabled={ideasBusy} />
         </div>
-        {#if $cv.outMode === 'ideas'}
-          <ul class="ideas">{#each ideas as it, i (i)}<li><button onclick={() => useIdea(it)}><span class="n">{i + 1}</span>{it}</button></li>{/each}</ul>
-        {:else}
-          {#if wild.title || wild.style}
-            <div class="wildhd">
-              {#if wild.title}<div class="wt">{wild.title}</div>{/if}
-              {#if wild.style}<div class="wstyle mono">{wild.style}</div>{/if}
-            </div>
-          {/if}
-          <pre class="box" class:dim={nikudBusy || fixBusy} dir="auto">{wild.lyrics || $cv.output}</pre>
-          {#if fixBusy}<SunoFixPanel busy={true} />
-          {:else if !$busy && !nikudBusy && wild.lyrics}<SunoFixPanel info={$cv.fix} text={wild.lyrics} onRun={fixOut} onRevert={revertFix} />{/if}
-          {#if !$busy && wild.lyrics}
-            <div class="apply">
-              <Button variant="primary" icon="check" onclick={applyNew}>{$t('cvSaveNew')}</Button>
-              <Button variant="ghost" onclick={applyReplace}>{$t('cvReplace')}</Button>
-              <Button variant="ghost" icon="undo" onclick={run}>{$t('aiAgain')}</Button>
-            </div>
-          {/if}
+        <ul class="ideas">{#each ideas as it, i (i)}<li><button onclick={() => useIdea(it)}><span class="n">{i + 1}</span>{it}</button></li>{/each}</ul>
+      </section>
+    {/if}
+    {#if $cv.output || $coverStep}
+      <section class="out">
+        <div class="hd">
+          <span class="lbl">{$t('cvResult')} {#if fixBusy}<span class="ph">🗣 {$t('fxBusy')}</span>{:else if nikudBusy}<span class="ph">{$t('aiNikud')}</span>{:else if $coverStep}<span class="ph">{$phase === 'writing' ? $t('aiWriting') : $t('aiConnecting')}</span>{/if}</span>
+          {#if bare}<button class="nkBtn" onclick={vocalize}>נ׳ {$t('aiNikudAll')} <span class="n">{bare}</span></button>{/if}
+          {#if $cv.prev && !$coverStep}<button class="nkBtn prev" title={$t('aiPrevTitle')} onclick={swapPrev}>↩ {$t('aiPrev')}</button>{/if}
+          <Button size="sm" variant="ghost" icon="copy" title={$t('copy')} onclick={copyOut} />
+          <Button size="sm" variant="ghost" icon="x" title={$t('clear')} onclick={() => setCover({ output: '', outMode: '', fix: null, applied: true, prev: resultOf($cv) })} disabled={!!$coverStep} />
+        </div>
+        {#if wild.title || wild.style}
+          <div class="wildhd">
+            {#if wild.title}<div class="wt">{wild.title}</div>{/if}
+            {#if wild.style}<div class="wstyle mono">{wild.style}</div>{/if}
+          </div>
+        {/if}
+        <pre class="box" class:dim={nikudBusy || fixBusy} dir="auto">{wild.lyrics || $cv.output}</pre>
+        {#if fixBusy}<SunoFixPanel busy={true} />
+        {:else if !$coverStep && wild.lyrics}<SunoFixPanel info={$cv.fix} disabled={$busy} text={wild.lyrics} onRun={fixOut} onRevert={revertFix} />{/if}
+        {#if !$coverStep && wild.lyrics}
+          <div class="apply">
+            <Button variant="primary" icon="check" onclick={applyNew}>{$t('cvSaveNew')}</Button>
+            <Button variant="ghost" onclick={applyReplace}>{$t('cvReplace')}</Button>
+            <Button variant="ghost" icon="undo" onclick={run} disabled={$busy}>{$t('aiAgain')}</Button>
+          </div>
         {/if}
       </section>
     {/if}
@@ -247,9 +271,10 @@
 </div>
 
 <style>
+  .linkBtn { font-size: var(--fs-xs); font-weight: 700; color: var(--accent); }
   .tab { display: flex; flex-direction: column; gap: 14px; padding: 12px 12px 24px; }
   .tab.wide { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: 18px; padding: 14px 18px 28px; align-items: start; }
-  .tab.wide .result { position: sticky; top: 14px; }
+  .tab.wide .result { position: sticky; top: 14px; display: flex; flex-direction: column; gap: 10px; }
   .tab.wide.solo { grid-template-columns: minmax(0, 920px); justify-content: center; }
   .tab.wide.solo .result { display: none; }
   .brief { display: flex; flex-direction: column; gap: 12px; }

@@ -4,7 +4,7 @@
   import { rhythmProfile, breathless } from '../../lib/sunoFix.js';
 
   /** info: { before, changes } | null — text: the lyrics shown now (for the rhythm view) */
-  let { info = null, busy = false, disabled = false, text = '', onRun, onRevert } = $props();
+  let { info = null, busy = false, disabled = false, lock = false, text = '', onRun, onRevert } = $props();
 
   let open = $state(false);
   let showRhythm = $state(false);
@@ -24,7 +24,7 @@
         {#if info.changes.length}✓ {$t('fxSummary', { s: sound.length, r: rhythm.length })}{:else}✓ {$t('fxNone')}{/if}
         <span class="car">{open ? '▴' : '▾'}</span>
       </button>
-      {#if info.before}<button class="lnk" onclick={onRevert} disabled={busy}>↩ {$t('fxRevert')}</button>{/if}
+      {#if info.before}<button class="lnk" onclick={onRevert} disabled={busy || lock}>↩ {$t('fxRevert')}</button>{/if}
     {/if}
     <span class="sp"></span>
     {#if longN && !busy}<button class="warnChip" onclick={() => (showRhythm = true)} title={$t('fxLongTitle')}>💨 {$t('fxLong', { n: longN })}</button>{/if}
