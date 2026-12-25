@@ -11,18 +11,19 @@
     { id: 'editor',  icon: 'pen',      label: $t('navEditor') },
     { id: 'library', icon: 'library',  label: $t('navLibrary') },
     { id: 'studio',  icon: 'grid',     label: $t('navStudio') },
+    { id: 'translate', icon: 'globe',  label: $t('navTr') },
     { id: 'kid',     icon: 'user',     label: $t('navKid') },
   ]);
 
   function go(id) {
-    if (id === 'songs' || id === 'kid') { view.set(id); return; }
+    if (id === 'songs' || id === 'kid' || id === 'translate') { view.set(id); return; }
     view.set('editor');
     if (id === 'ai' || id === 'style' || id === 'cover') { wsTab.set(id); editorFocus.set(false); }
     else if (id === 'editor') { if ($settings.editorCollapsed) setSetting('editorCollapsed', false); else editorFocus.update(v => !v); }
     else { leftTab.set(id); setSetting('leftCollapsed', false); }
   }
   const isActive = id =>
-    id === 'songs' || id === 'kid' ? $view === id
+    id === 'songs' || id === 'kid' || id === 'translate' ? $view === id
     : $view !== 'editor' ? false
     : id === 'editor' ? !$settings.editorCollapsed
     : id === 'ai' || id === 'style' || id === 'cover' ? $wsTab === id && !$editorFocus

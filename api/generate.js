@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const sdk = require('@anthropic-ai/sdk');
 const Anthropic = sdk.Anthropic || sdk.default || sdk;
 const { anthropicKey, missing, refusal } = require('./_key.js');
+const TR = require('./_translate.js');
 
 /* ── auth (same JWT scheme as api/auth.js) ─────────────────────────────── */
 const b64url = buf => (Buffer.isBuffer(buf) ? buf : Buffer.from(buf))
@@ -239,6 +240,7 @@ function clubRule(b) {
 }
 
 function buildUser(b) {
+  if (TR.MODES.includes(b.mode)) return TR.build(b);
   const lang = b.language || 'Hebrew';
   const limit = b.limit ? `Character limit for the whole lyrics: ${b.limit}.` : '';
   switch (b.mode) {
@@ -547,7 +549,7 @@ function stripPreamble(text, mode) {
     const i = text.search(/^\s*\[[^\]\n]{1,80}\]\s*$/m);
     return i > 0 ? text.slice(i).replace(/^\s+/, '') : text;
   }
-  if (mode === 'wild' || mode === 'coverSong') {
+  if (mode === 'wild' || mode === 'coverSong' || mode === 'translate') {
     const i = text.search(/^\s*TITLE:/mi);
     return i > 0 ? text.slice(i).replace(/^\s+/, '') : text;
   }
@@ -561,6 +563,10 @@ function stripPreamble(text, mode) {
   }
   if (mode === 'artist') {
     const i = text.search(/^\s*NAME:/mi);
+    if (i > 0) return text.slice(i).replace(/^\s+/, '');
+  }
+  if (mode === 'trCheck') {
+    const i = text.search(/^\s*LYRICS:/mi);
     if (i > 0) return text.slice(i).replace(/^\s+/, '');
   }
   if (mode === 'cover') {
@@ -682,18 +688,21 @@ module.exports = async function handler(req, res) {
   // The skeleton pass rebuilds every section on the same syllables and new rhyme pairs, and writing a
   // new section into a song has to fit its story, meter and Style: without a planning phase the model
   // misses its own rhymes and writes generic lines, so these two always think.
-  const mustThink = (body.mode === 'synonyms' && body.level === 'skeleton') || (body.mode === 'section' && (body.op === 'write' || body.op === 'arrange'));
+  // A translation weighs every line against the original, so it always thinks, and more than the others.
+  const translating = body.mode === 'translate' || body.mode === 'trCheck';
+  const system = [{ type: 'text', text: TR.MODES.includes(body.mode) ? TR.SYSTEM : SYSTEM, cache_control: { type: 'ephemeral' } }];
+  const mustThink = translating || (body.mode === 'synonyms' && body.level === 'skeleton') || (body.mode === 'section' && (body.op === 'write' || body.op === 'arrange'));
   const attempt = async (effort) => {
     let got = 0;
     const stream = client.messages.stream({
       model,
-      max_tokens: mustThink ? 16000 : 12000,
+      max_tokens: translating ? 24000 : mustThink ? 16000 : 12000,
       // No thinking channel by default: even at low effort Opus planned for 60-90s before the first
       // line, which looks stuck. The system prompt already carries the craft rules. Set GEN_THINKING=adaptive
       // on the server to re-enable a (short) planning phase for the quality model.
-      ...(mustThink ? { thinking: { type: 'adaptive' }, output_config: { effort: 'medium' } }
+      ...(mustThink ? { thinking: { type: 'adaptive' }, output_config: { effort: body.mode === 'translate' ? 'high' : 'medium' } }
         : body.model !== 'fast' && process.env.GEN_THINKING === 'adaptive' ? { thinking: { type: 'adaptive' }, output_config: { effort } } : { thinking: { type: 'disabled' } }),
-      system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
+      system,
       messages: [{ role: 'user', content: userMsg }],
     });
     stream.on('streamEvent', ev => {
@@ -731,7 +740,7 @@ module.exports = async function handler(req, res) {
       try {
         const fix = await client.messages.create({
           model, max_tokens: 6000, thinking: { type: 'disabled' },
-          system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
+          system,
           messages: [{ role: 'user', content: userMsg }, { role: 'assistant', content: cleaned }, { role: 'user', content: fixMsg }],
         });
         const fixed = stripPreamble((fix.content || []).filter(c => c.type === 'text').map(c => c.text).join(''), body.mode);
@@ -747,7 +756,7 @@ module.exports = async function handler(req, res) {
       try {
         const fix = await client.messages.create({
           model, max_tokens: 8000, thinking: { type: 'disabled' },
-          system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
+          system,
           messages: [{ role: 'user', content: userMsg }, { role: 'assistant', content: cleaned }, { role: 'user', content: fixMsg }],
         });
         const fixed = stripPreamble((fix.content || []).filter(c => c.type === 'text').map(c => c.text).join(''), body.mode);
@@ -756,6 +765,19 @@ module.exports = async function handler(req, res) {
         if (sameShape && runIssues(fixed, body).length < runs.length) { cleaned = fixed; send({ replace: cleaned }); }
         console.log('synonyms: run repair', runs.length, '→', sameShape ? runIssues(fixed, body).length : 'rejected');
       } catch (e) { console.warn('run repair failed', e && e.message); }
+    }
+    // translation: a line that was skipped would leave a hole next to its Hebrew line
+    const holes = got ? TR.missing(cleaned, body) : [];
+    if (holes.length) {
+      send({ status: 'fixing' });
+      try {
+        const fix = await client.messages.create({
+          model, max_tokens: 4000, thinking: { type: 'disabled' }, system,
+          messages: [{ role: 'user', content: userMsg }, { role: 'assistant', content: cleaned }, { role: 'user', content: TR.askMissing(holes) }],
+        });
+        cleaned = TR.addMissing(cleaned, (fix.content || []).filter(c => c.type === 'text').map(c => c.text).join(''), holes);
+        send({ replace: cleaned });
+      } catch (e) { console.warn('missing lines failed', e && e.message); }
     }
     if (!got && final.stop_reason === 'max_tokens') {
       console.warn('generate: thinking overflow', model, final.usage && final.usage.output_tokens);

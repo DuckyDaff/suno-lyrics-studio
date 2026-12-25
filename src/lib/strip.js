@@ -12,7 +12,7 @@ const norm = s => s.toLowerCase().replace(/[-\s]+/g, ' ').trim().replace(/^(pre|
 export function sectionLabel(name, lang = 'he') {
   const base = String(name || '').split(':')[0].trim();
   if (lang !== 'he') return base;
-  const [, word, num] = base.match(/^(.*?)\s*(\d+)?$/);
+  const [, word, num] = base.match(/^(.*?)\s*((?:(?<=\s)[x×]\s*)?\d+)?$/i);
   const he = HE[norm(word)];
   return he ? he + (num ? ' ' + num : '') : base;
 }

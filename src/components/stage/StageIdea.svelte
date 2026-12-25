@@ -7,6 +7,7 @@
   import { ideasBusy as dirsBusy, suggest, swapPrev as swapCover, resetAll as resetCover } from '../../lib/coverRun.js';
   import { LANGS } from '../../lib/data/languages.js';
   import { mode, sheet, watchWords } from '../../lib/stage.js';
+  import { openTranslate } from '../../lib/translate.js';
   import { t } from '../../lib/i18n.js';
   import IdeaBox from '../panel/IdeaBox.svelte';
   import CoverForm from '../panel/CoverForm.svelte';
@@ -18,6 +19,7 @@
 <div class="s-seg">
   <button class:on={$mode === 'new'} aria-pressed={$mode === 'new'} onclick={() => mode.set('new')}>{$t('idNew')}</button>
   <button class:on={$mode === 'cover'} aria-pressed={$mode === 'cover'} onclick={() => mode.set('cover')}>{$t('idCover')}</button>
+  <button onclick={() => openTranslate()}>{$t('trTitle')}</button>
 </div>
 
 {#if $mode === 'new'}

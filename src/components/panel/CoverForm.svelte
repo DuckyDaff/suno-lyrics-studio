@@ -25,7 +25,7 @@
       {#each $songList as s (s.id)}<option value={s.id}>{s.title || $t('untitled')} · {$t('sectionsN', { n: (s.sections || []).length })}</option>{/each}
     </select>
     {#if $source.song && !$source.lyrics.trim()}<p class="warn">{$t('cvNoLyrics')}</p>{/if}
-    {#if $source.song?.coverOf}<p class="faint small">{$t('cvCoverOf')}: {$source.song.coverOf.title}</p>{/if}
+    {#if $source.song?.coverOf}<p class="faint small">{$t($source.song.coverOf.tr ? 'trOf' : 'cvCoverOf')}: {$source.song.coverOf.title}</p>{/if}
   {:else if $cv.source === 'paste'}
     <input class="field" placeholder={$t('cvPasteTitle')} bind:value={$cv.title} />
     <textarea class="field" rows="7" placeholder={$t('cvPasteLyrics')} bind:value={$cv.lyrics} dir={$cv.lyrics ? 'auto' : undefined}></textarea>

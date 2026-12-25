@@ -4,6 +4,7 @@
   import { syncState, syncFailed, lastSync, pullAll } from '../../lib/sync.js';
   import { homographs, modal } from '../../lib/ui.js';
   import { enterSong, startSong, coverSong, snapVersion } from '../../lib/stage.js';
+  import { openTranslate } from '../../lib/translate.js';
   import { autoTitle } from '../../lib/launch.js';
   import { blocksOf } from '../../lib/strip.js';
   import { lang, t } from '../../lib/i18n.js';
@@ -87,7 +88,7 @@
             <div class="name">{nameOf(s)} {#if cur}<span class="tag">{$t('currentSong')}</span>{/if}{#if s.artist?.name}<span class="atag"><span class="emj">{s.artist.emoji || '🎧'}</span> {s.artist.name}</span>{/if}</div>
             <div class="meta faint">{$t('sectionsN', { n: (s.sections || []).length })} · {$t('wordsN', { n: words(s) })} · {$t('edited')} {when(s.updatedAt)}{#if (s.versions || []).length} · {$t('versionsN', { n: s.versions.length })}{/if}</div>
             {#if (s.sections || []).length}<div class="nx strp"><Strip thin blocks={blocksOf(s.sections, $lang)} /></div>{/if}
-            {#if s.coverOf}<div class="meta faint"><span class="emj">🎤</span> {$t('cvCoverOf')} {s.coverOf.title || ''}</div>{/if}
+            {#if s.coverOf}<div class="meta faint"><span class="emj">{s.coverOf.tr ? '🌐' : '🎤'}</span> {$t(s.coverOf.tr ? 'trOf' : 'cvCoverOf')} {s.coverOf.title || ''}</div>{/if}
             {#if s.style}<div class="style faint">{s.style.slice(0, 120)}</div>{/if}
             {#if preview(s)}<div class="prev faint" dir="auto">{preview(s)}</div>{/if}
           </div>
@@ -98,6 +99,7 @@
             <Button variant="ghost" size="sm" onclick={() => (openVersions = openVersions === s.id ? null : s.id)} active={openVersions === s.id}><span class="emj">🕘</span> {$t('versions')}</Button>
           {/if}
           <span class="nx"><Button size="sm" title={$t('lsCoverTitle')} onclick={() => coverSong(s.id)}>{$t('lsCover')}</Button></span>
+          <Button variant="ghost" size="sm" title={$t('lsTrTitle')} onclick={() => openTranslate(s.id)}>{$t('lsTr')}</Button>
           <Button variant="ghost" size="sm" icon="copy" title={$t('duplicate')} onclick={() => dup(s.id)} />
           <Button variant="ghost" size="sm" icon="trash" title={$t('delete')} onclick={() => del(s)} class="danger" />
         </div>

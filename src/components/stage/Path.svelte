@@ -6,7 +6,7 @@
   import { t } from '../../lib/i18n.js';
 
   const NAMES = { idea: 'stIdea', sound: 'stSound', words: 'stWords', suno: 'stSuno' };
-  const home = $derived($view === 'songs' || $view === 'kid');
+  const home = $derived(['songs', 'kid', 'translate'].includes($view));
   const at = $derived($view === 'editor' ? $stage : '');
   const toggleHome = () => view.set(home && !$isPhone ? 'editor' : 'songs');
 </script>

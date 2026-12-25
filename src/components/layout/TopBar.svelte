@@ -89,6 +89,7 @@
         {#if $isPhone || $isFold}
           <button onclick={() => { view.set('settings'); menuOpen = false; }}><Icon name="settings" size={15} /> {$t('navSettings')}</button>
           <button onclick={() => { view.set('songs'); menuOpen = false; }}><Icon name="music" size={15} /> {$t('navSongs')}</button>
+          <button onclick={() => { view.set('translate'); menuOpen = false; }}><Icon name="globe" size={15} /> {$t('trTitle')}</button>
           <button onclick={() => { view.set('kid'); menuOpen = false; }}><Icon name="user" size={15} /> {$t('navKid')}</button>
         {/if}
         <hr />

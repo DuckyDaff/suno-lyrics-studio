@@ -236,6 +236,22 @@ export default {
   // versions, sync
   autoVersion: 'Before a replace', syncTooBig: '"{t}" is too big for the cloud (the others are synced). Shorten it or split it into two songs', syncOneFail: '"{t}" did not reach the cloud, it is tried again on the next change',
   /* ── texts of the new design: its own words, and the ones that are said differently there ── */
+  /* translation */
+  navTr: 'Translate', trTitle: 'Translate to English', trLead: 'First Claude says what the song is about, and then writes it in English, line against line.',
+  trMine: 'From my songs', trPaste: 'Paste', trPick: 'Choose a song', trPasteTitle: 'Name of the song (optional)', trPasteWords: 'Paste the Hebrew words here',
+  trSing: 'For singing', trClose: 'Close to the words', trSingWhy: 'Says the same, with rhymes and a length that fit the melody.', trCloseWhy: 'Says the same as close to the original as possible, without rhymes. Good for subtitles.',
+  trLost: 'The connection dropped midway. What was written stays here, and "Translate again" writes all of it anew.', trNoCheck: 'The translation is ready, but its second reading failed. You can press "Translate again"',
+  trNotes: 'Anything worth knowing about the song?', trNotesPh: 'Optional. For example: it is about my grandmother, "the sea" is the name of a club',
+  trGo: 'Translate', trAgain: 'Translate again', trPrev: 'The translation before', trBack: 'Back to the translation', trBackTo: 'Back to the translation of "{t}"', trChange: 'change',
+  trReading: 'Reading the song', trThinking: 'Weighing every line, this can take a minute or two', trWriting: 'Writing in English', trFilling: 'Filling in missing lines', trChecking: 'Reading again and improving weak lines',
+  trAbout: 'What the song is about', trAboutHint: 'Something is not right? Correct it here and press "Translate again".',
+  trTap: 'Press a line to change it or to see other ways to say it.', trLeft: '{n} lines have no translation yet. In the new song they stay in Hebrew.', trLeft1: 'One line has no translation yet. In the new song it stays in Hebrew.', trSame: 'The same words as before',
+  trEdit: 'The line in English', trAskPh: 'What should change? (optional)', trMore: 'More options', trLooking: 'Looking', trUndoLine: 'Put the line back as it was',
+  trOpen: 'Open as a new song', trCopy: 'Copy', trCopied: 'The English was copied', trOpened: 'The English song is open. The Hebrew one did not change',
+  trBusyWith: '"{t}" is being translated now. When it is ready you can translate this song too.',
+  trReady: 'The translation of "{t}" is ready on the translation screen', trNoSource: 'A song with words is needed: choose one of yours or paste it', trNoHe: 'This song has no Hebrew words',
+  trOf: 'Translation of', lsTr: 'Translate', lsTrTitle: 'Translate this song into English',
+
   next: {
     stHome: 'Songs', stIdea: 'Idea', stSound: 'Sound', stWords: 'Words', stSuno: 'Suno', stSend: 'Send to Suno', stNav: 'Stages of the song',
     stWriting: 'Writing now…', stFresh: 'New words are ready', stFreshWait: 'The new words are not in the song yet', stNoWords: 'No words yet',
