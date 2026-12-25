@@ -113,7 +113,7 @@ export async function suggestIdeas() {
     const r = await generate({ mode: 'ideas', model: 'fast', idea: g.idea, form: g.form, language: g.language, persona: g.persona, style: g.useStyle ? get(song).style : '' },
       (_, full) => put(parseLines(full)));
     put(parseLines(r.text).slice(0, 3));
-  } catch (e) { if (e.code !== 'aborted') toast(errMsg(e.code), 'error'); }
+  } catch (e) { if (e.code !== 'aborted') toast(errMsg(e.code), 'error', 6000); }
   finally { ideasBusy.set(false); }
 }
 /* another song: its own ideas list */

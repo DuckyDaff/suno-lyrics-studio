@@ -23,6 +23,7 @@
   import { busy } from '../../lib/ai.js';
   import { passBusy } from '../../lib/sectionPass.js';
   import { toast } from '../../lib/toast.js';
+  import { errMsg } from '../../lib/aiError.js';
 
   let { sec, index, total } = $props();
   let ta = $state(null);
@@ -88,7 +89,7 @@
     } catch (e) {
       if (e.code === 'changed') toast($t('arrChanged'), 'error', 5000);
       else if (e.code === 'stream_lost') toast(`${$t('secLost')}. ${$t('secKept')}`, 'error', 5000);
-      else if (e.code !== 'aborted') toast($t('aiErr_' + e.code) !== 'aiErr_' + e.code ? $t('aiErr_' + e.code) : $t('aiErr_api_error'), 'error');
+      else if (e.code !== 'aborted') toast(errMsg(e.code), 'error', 6000);
     } finally { arranging = false; }
   }
 

@@ -5,6 +5,7 @@
   import { design, t } from '../../lib/i18n.js';
   import Button from '../ui/Button.svelte';
   import ComfySettings from '../settings/ComfySettings.svelte';
+  import KeySettings from '../settings/KeySettings.svelte';
   import { BOOKMARKLET } from '../../lib/launch.js';
   import { copyText } from '../../lib/clipboard.js';
   import { toast } from '../../lib/toast.js';
@@ -36,6 +37,8 @@
       <button class:active={$settings.lang === 'en'} aria-pressed={$settings.lang === 'en'} onclick={() => setSetting('lang', 'en')}>English</button>
     </div>
   </section>
+
+  <KeySettings />
 
   <section class="card bm" id="suno-launch">
     <h3><span class="emj">⚡</span> {$t('bmTitle')}</h3>

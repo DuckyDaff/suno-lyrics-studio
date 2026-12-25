@@ -3,6 +3,7 @@
 const crypto = require('crypto');
 const sdk = require('@anthropic-ai/sdk');
 const Anthropic = sdk.Anthropic || sdk.default || sdk;
+const { anthropicKey, missing, refusal } = require('./_key.js');
 
 /* ── auth (same JWT scheme as api/auth.js) ─────────────────────────────── */
 const b64url = buf => (Buffer.isBuffer(buf) ? buf : Buffer.from(buf))
@@ -643,7 +644,7 @@ module.exports = async function handler(req, res) {
   const json = (status, obj) => { res.setHeader('Content-Type', 'application/json'); res.status(status).end(JSON.stringify(obj)); };
 
   if (req.method === 'GET' && (req.query || {}).action === 'health') {
-    return json(200, { ok: true, hasKey: !!process.env.ANTHROPIC_API_KEY, models: MODELS });
+    return json(200, { ok: true, hasKey: !!(await anthropicKey()).key, models: MODELS });
   }
   if (req.method !== 'POST') return json(405, { ok: false, error: 'method' });
 
@@ -653,7 +654,8 @@ module.exports = async function handler(req, res) {
     user = verifyToken(auth.replace(/^Bearer\s+/i, '') || (req.body || {}).token);
   } catch (e) { return json(401, { ok: false, error: 'unauthorized' }); }
 
-  if (!process.env.ANTHROPIC_API_KEY) return json(503, { ok: false, error: 'no_api_key' });
+  const k = await anthropicKey(), apiKey = k.key;
+  if (missing(k)) return json(503, { ok: false, error: missing(k) });
 
   const body = req.body || {};
   let userMsg;
@@ -665,7 +667,7 @@ module.exports = async function handler(req, res) {
   } catch (e) { /* store hiccup → don't block generation */ }
 
   const model = body.model === 'fast' ? MODELS.fast : MODELS.quality;
-  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+  const client = new Anthropic({ apiKey });
 
   res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -765,10 +767,11 @@ module.exports = async function handler(req, res) {
     } });
   } catch (e) {
     const status = e && e.status;
-    const code = status === 401 ? 'bad_api_key' : status === 429 ? 'anthropic_rate_limit' : status === 404 ? 'model_not_found'
-      : status === 529 ? 'anthropic_overloaded' : status >= 500 ? 'anthropic_down' : status === 400 ? 'bad_request' : 'api_error';
+    const code = refusal(e) || (status === 429 ? 'anthropic_rate_limit' : status === 404 ? 'model_not_found'
+      : status === 529 ? 'anthropic_overloaded' : status >= 500 ? 'anthropic_down' : status === 400 ? 'bad_request' : 'api_error');
     console.error('generate:', code, e && e.message);
-    send({ error: code, message: (e && e.message || '').slice(0, 300), model });
+    // (for a refused key the code says it all; the raw answer would only confuse)
+    send({ error: code, message: refusal(e) ? '' : (e && e.message || '').slice(0, 300), model });
   }
   res.end();
 };

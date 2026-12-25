@@ -236,7 +236,9 @@ module.exports = async function handler(req, res) {
 
     if (action === 'describe' && req.method === 'POST') {
       if (parentOnly()) return;
-      if (!process.env.ANTHROPIC_API_KEY) return json(503, { ok: false, error: 'no_api_key' });
+      const { anthropicKey, missing, refusal } = require('./_key.js');
+      const k = await anthropicKey(), apiKey = k.key;
+      if (missing(k)) return json(503, { ok: false, error: missing(k) });
       const p = String((req.body && req.body.path) || '');
       if (!p.startsWith(prefix)) return json(403, { ok: false, error: 'forbidden' });
       const r = await get(p, { access: 'private' });
@@ -244,9 +246,10 @@ module.exports = async function handler(req, res) {
       const buf = Buffer.from(await new Response(r.stream).arrayBuffer());
       const media_type = r.blob.contentType && r.blob.contentType.startsWith('image/') ? r.blob.contentType : 'image/png';
       const Anthropic = require('@anthropic-ai/sdk');
-      const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+      const client = new Anthropic({ apiKey });
       const kind = req.body.kind === 'photo' ? 'photo' : 'drawing';
-      const msg = await client.messages.create({
+      let msg;
+      try { msg = await client.messages.create({
         model: process.env.ANTHROPIC_MODEL_FAST || 'claude-sonnet-5', max_tokens: 600, thinking: { type: 'disabled' },
         messages: [{ role: 'user', content: [
           { type: 'image', source: { type: 'base64', media_type, data: buf.toString('base64') } },
@@ -254,7 +257,7 @@ module.exports = async function handler(req, res) {
             ? 'זהו ציור של ילדה בת שבע שמתארת רעיון לשיר. תאר בעברית, ב-3-5 משפטים קצרים, מה מצויר: דמויות, מקום, מה קורה, צבעים ומצב רוח. אל תשפוט את איכות הציור. סיים במשפט אחד שמתחיל ב"רעיון לשיר:" שמסכם את הרעיון כמו שילדה הייתה מספרת אותו.'
             : 'זו תמונה שילדה בת שבע צילמה כדי להסביר רעיון לשיר. תאר בעברית, ב-3-5 משפטים קצרים, מה יש בתמונה ומה יכול לעניין ילדה בה. סיים במשפט אחד שמתחיל ב"רעיון לשיר:".' },
         ] }],
-      });
+      }); } catch (e) { if (refusal(e)) return json(502, { ok: false, error: refusal(e) }); throw e; }
       const text = (msg.content || []).filter(c => c.type === 'text').map(c => c.text).join('').trim();
       return json(200, { ok: true, text });
     }

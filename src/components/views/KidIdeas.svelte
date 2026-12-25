@@ -10,6 +10,7 @@
   import { homographs } from '../../lib/ui.js';
   import { goCreate } from '../../lib/stage.js';
   import { t } from '../../lib/i18n.js';
+  import { failMsg } from '../../lib/aiError.js';
   import { toast } from '../../lib/toast.js';
   import { copyText } from '../../lib/clipboard.js';
   import { STEPS, card, sentence, brief } from '../../kid/cards.js';
@@ -85,7 +86,7 @@
       const description = [it.description, r.text].filter(Boolean).join('\n');
       ideas = ideas.map(x => x.id === it.id ? { ...x, description } : x);
       await saveField(it.id, { description });
-    } catch (e) { toast($t('kidDescribeFail') + (e.detail ? ': ' + e.detail : ''), 'error', 6000); }
+    } catch (e) { toast(failMsg('kidDescribeFail', e) + (e.detail ? ': ' + e.detail : ''), 'error', 6000); }
     busy = { ...busy, [it.id]: '' };
   }
   // parent-side fields are saved through the idea upsert (parent may write everything)

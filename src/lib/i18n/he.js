@@ -113,7 +113,9 @@ export default {
   aiConnecting: 'מתחבר לשרת…',
   aiThinking: 'מתכנן את השיר…', aiWriting: 'כותב…', aiRetry: 'מנסה שוב בקצרה…',
   aiErr_thinking_overflow: 'המודל בזבז את התקציב על תכנון ולא כתב — נסה שוב, או עבור למצב מהיר',
-  aiErr_unauthorized: 'צריך להתחבר מחדש', aiErr_no_api_key: 'לא הוגדר מפתח Anthropic בשרת (ANTHROPIC_API_KEY)', aiErr_bad_api_key: 'ה-AI לא זמין: Anthropic דוחה את המפתח של האתר. צריך להחליף את ANTHROPIC_API_KEY ב-Vercel',
+  aiErr_unauthorized: 'צריך להתחבר מחדש', aiErr_no_api_key: 'ה-AI לא זמין: עוד אין מפתח. אפשר להכניס אותו בהגדרות, תחת "מפתח AI"', aiErr_bad_api_key: 'ה-AI לא זמין: Anthropic דוחה את המפתח. אפשר להחליף אותו בהגדרות, תחת "מפתח AI"',
+  aiErr_no_credit: 'ה-AI לא זמין: נגמר הקרדיט בחשבון Anthropic, או שיש בעיה באמצעי התשלום', aiErr_usage_limit: 'ה-AI לא זמין: הגעת לתקרת ההוצאה שהוגדרה בחשבון Anthropic. אפשר להעלות אותה שם', aiErr_key_forbidden: 'למפתח הזה אין הרשאה למודל שהאתר משתמש בו, ולכן הוא לא נשמר. צור מפתח בלי הגבלות', aiErr_key_refused: 'Anthropic לא מקבל את המפתח הזה, ולכן הוא לא נשמר. העתק אותו שוב במלואו, או צור חדש',
+  aiErr_key_shape: 'זה לא נראה כמו מפתח של Anthropic. הוא מתחיל ב-sk-ant ומופיע במלואו רק ברגע שיוצרים אותו', aiErr_key_unchecked: 'לא הצלחתי לבדוק את המפתח מול Anthropic, ולכן לא שמרתי אותו. נסה שוב בעוד רגע', aiErr_no_store: 'אין חיבור לאחסון של האתר, המפתח לא נשמר', aiErr_no_secret: 'לשרת חסר JWT_SECRET, ובלעדיו אי אפשר לשמור מפתח בצורה מוצפנת', aiErr_admin_only: 'רק מנהל האתר יכול להחליף את המפתח',
   aiErr_daily_limit: 'הגעת למכסה היומית של יצירות', aiErr_anthropic_rate_limit: 'Anthropic עמוס — נסה שוב בעוד רגע', aiErr_model_not_found: 'המודל לא זמין בחשבון — בדוק ANTHROPIC_MODEL_QUALITY',
   aiErr_api_error: 'שגיאה ביצירה — נסה שוב',
   aiErr_anthropic_overloaded: 'Anthropic עמוס כרגע — ניסיתי שוב פעם אחת, נסה שוב בעוד רגע', aiErr_anthropic_down: 'תקלה זמנית אצל Anthropic — נסה שוב בעוד רגע',
@@ -122,6 +124,10 @@ export default {
   // settings
   settingsTitle: 'הגדרות', appearance: 'מראה', dark: 'כהה', light: 'בהיר', system: 'לפי המערכת',
   sunoVersion: 'גרסת Suno', sunoVersionHint: 'קובעת את מגבלת התווים ל-Style ולמילים',
+  keyTitle: 'מפתח AI (Anthropic)', keyAdmin: 'רק מנהל האתר יכול להחליף את המפתח.', keyChecking: 'בודק את המפתח…', keyOk: 'המפתח תקין', keyBad: 'Anthropic דוחה את המפתח הזה. צריך מפתח חדש', keyNone: 'עוד אין מפתח', keyUnknown: 'יש מפתח, אבל Anthropic לא ענה עכשיו לבדיקה', keyTail: 'מסתיים ב-',
+  keyStep1: 'פתח את', keyLink: 'דף המפתחות של Anthropic', keyStep2: 'לחץ Create key, וב-Expires בחר Never, כדי שהמפתח לא יפוג', keyStep3: 'העתק את המפתח, הדבק כאן ושמור',
+  keySave: 'בדוק ושמור', keyTesting: 'בודק…', keySaved: 'המפתח עובד ונשמר', keySavedBut: 'המפתח נשמר, אבל יש בעיה.', keyDrop: 'הסר את המפתח השמור', keyDropAsk: 'להסיר את המפתח ששמור באתר? ה-AI יחזור להשתמש במפתח שהוגדר ב-Vercel, אם יש כזה.', keyDropped: 'המפתח הוסר',
+  keyNote: 'המפתח נשמר מוצפן בשרת ומשמש את האתר בכל המכשירים. אי אפשר לקרוא אותו מכאן, רק להחליף או להסיר.',
   account: 'חשבון', signedInAs: 'מחובר כ־', version: 'גרסה',
   // songs
   songsTitle: 'השירים שלי',

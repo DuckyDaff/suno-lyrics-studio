@@ -15,6 +15,7 @@
   import { FORMS, FORM_GROUPS } from '../../lib/data/forms.js';
   import { t } from '../../lib/i18n.js';
   import { toast } from '../../lib/toast.js';
+  import { errMsg } from '../../lib/aiError.js';
   import Button from '../ui/Button.svelte';
 
   const isNew = $derived(editing && !$artistList.some(a => a.id === editing.id));
@@ -60,7 +61,7 @@
       editing = { ...editing, ...keep };
       toast($t('arAiDone'), 'success');
     } catch (e) {
-      if (e.code !== 'aborted') toast($t('aiErr_' + e.code) !== 'aiErr_' + e.code ? $t('aiErr_' + e.code) : $t('aiErr_api_error'), 'error');
+      if (e.code !== 'aborted') toast(errMsg(e.code), 'error', 6000);
     } finally { aiBusy = false; }
   }
 </script>
