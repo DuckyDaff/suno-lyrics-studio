@@ -107,7 +107,7 @@ export default {
   aiConnecting: 'Connecting…',
   aiThinking: 'Planning the song…', aiWriting: 'Writing…', aiRetry: 'Retrying briefly…',
   aiErr_thinking_overflow: 'The model spent its budget planning and wrote nothing — try again or switch to Fast',
-  aiErr_unauthorized: 'Please sign in again', aiErr_no_api_key: 'No Anthropic key configured on the server (ANTHROPIC_API_KEY)', aiErr_bad_api_key: 'The Anthropic API key is invalid',
+  aiErr_unauthorized: 'Please sign in again', aiErr_no_api_key: 'No Anthropic key configured on the server (ANTHROPIC_API_KEY)', aiErr_bad_api_key: 'AI is not available: Anthropic rejects this site\'s key. Replace ANTHROPIC_API_KEY in Vercel',
   aiErr_daily_limit: 'Daily generation limit reached', aiErr_anthropic_rate_limit: 'Anthropic is busy — try again in a moment', aiErr_model_not_found: 'Model not available on this account — check ANTHROPIC_MODEL_QUALITY',
   aiErr_api_error: 'Generation failed — try again',
   aiErr_anthropic_overloaded: 'Anthropic is overloaded — retried once, try again in a moment', aiErr_anthropic_down: 'Temporary Anthropic outage — try again in a moment',

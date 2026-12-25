@@ -113,7 +113,7 @@ export default {
   aiConnecting: 'מתחבר לשרת…',
   aiThinking: 'מתכנן את השיר…', aiWriting: 'כותב…', aiRetry: 'מנסה שוב בקצרה…',
   aiErr_thinking_overflow: 'המודל בזבז את התקציב על תכנון ולא כתב — נסה שוב, או עבור למצב מהיר',
-  aiErr_unauthorized: 'צריך להתחבר מחדש', aiErr_no_api_key: 'לא הוגדר מפתח Anthropic בשרת (ANTHROPIC_API_KEY)', aiErr_bad_api_key: 'מפתח ה-API של Anthropic לא תקין',
+  aiErr_unauthorized: 'צריך להתחבר מחדש', aiErr_no_api_key: 'לא הוגדר מפתח Anthropic בשרת (ANTHROPIC_API_KEY)', aiErr_bad_api_key: 'ה-AI לא זמין: Anthropic דוחה את המפתח של האתר. צריך להחליף את ANTHROPIC_API_KEY ב-Vercel',
   aiErr_daily_limit: 'הגעת למכסה היומית של יצירות', aiErr_anthropic_rate_limit: 'Anthropic עמוס — נסה שוב בעוד רגע', aiErr_model_not_found: 'המודל לא זמין בחשבון — בדוק ANTHROPIC_MODEL_QUALITY',
   aiErr_api_error: 'שגיאה ביצירה — נסה שוב',
   aiErr_anthropic_overloaded: 'Anthropic עמוס כרגע — ניסיתי שוב פעם אחת, נסה שוב בעוד רגע', aiErr_anthropic_down: 'תקלה זמנית אצל Anthropic — נסה שוב בעוד רגע',

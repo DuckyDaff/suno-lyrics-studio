@@ -18,6 +18,7 @@ import { applyVoice } from './voice.js';
 import { homographs } from './ui.js';
 import { t } from './i18n.js';
 import { toast } from './toast.js';
+import { failMsg } from './aiError.js';
 
 const tr = (key, vars) => get(t)(key, vars);
 
@@ -46,7 +47,7 @@ function backToast({ names, whole }) { if (whole) toast(tr('passWhole'), '', 600
 function passError(e, failKey) {
   if (e.code === 'aborted') return;
   if (e.code === 'gone') toast(tr('passGone'), '', 5000);
-  else toast(tr(e.code === 'changed' ? 'passChanged' : failKey), 'error', 5000);
+  else toast(e.code === 'changed' ? tr('passChanged') : failMsg(failKey, e), 'error', 6000);
 }
 
 /** the song holds the user's own words: change only how they are written */

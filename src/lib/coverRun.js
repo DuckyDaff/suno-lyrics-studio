@@ -17,6 +17,7 @@ import { buildLyrics } from './suno.js';
 import { nikudLyrics, unvocalizedWords, HEBREW_RE } from './hebrew/nikud.js';
 import { copyText } from './clipboard.js';
 import { toast } from './toast.js';
+import { errMsg, failMsg } from './aiError.js';
 import { t } from './i18n.js';
 import { ORIGINAL } from './data/languages.js';
 import { runSunoFix } from './sunoFix.js';
@@ -80,7 +81,7 @@ export async function run() {
     if (set.autoSunoFix && HEBREW_RE.test(text) && !ctrl.signal.aborted) {
       setCover({ output: text });
       try { text = await fixCover(text, ctrl.signal); }
-      catch (e) { if (e.code !== 'aborted') toast(tr('fxFail'), 'error', 5000); }
+      catch (e) { if (e.code !== 'aborted') toast(failMsg('fxFail', e), 'error', 6000); }
     }
     setCover({ output: text });
     if (set.autoNikud && HEBREW_RE.test(text) && !ctrl.signal.aborted) { coverStep.set('nikud'); try { text = await orAbort(nikudLyrics(text, null, voice), ctrl.signal); } catch {} }
@@ -88,7 +89,7 @@ export async function run() {
   } catch (e) {
     if (e.partial) setCover({ output: e.partial });
     if (e.code !== 'aborted') {
-      const msg = tr('aiErr_' + e.code) !== 'aiErr_' + e.code ? tr('aiErr_' + e.code) : tr('aiErr_api_error');
+      const msg = errMsg(e.code);
       coverErr.set(msg + (e.detail ? ' — ' + e.detail : ''));
       if (!watching.cover || get(song).id !== songId) toast(msg + (bringBack(get(coverState)) ? '. ' + tr('genBack') : ''), 'error', 6000);
     }
@@ -109,7 +110,7 @@ export async function suggest() {
   const before = get(coverState).dirs;
   ideasBusy.set(true); setCover({ dirs: '' });
   try { const r = await generate({ ...fields('coverIdeas'), model: 'fast' }, (_, full) => setCover({ dirs: full })); setCover({ dirs: r.text }); }
-  catch (e) { if (before.trim()) setCover({ dirs: before }); if (e.code !== 'aborted') toast(tr('aiErr_api_error'), 'error'); }
+  catch (e) { if (before.trim()) setCover({ dirs: before }); if (e.code !== 'aborted') toast(errMsg(e.code), 'error', 6000); }
   finally { ideasBusy.set(false); }
 }
 export function useIdea(line) { setCover({ recipe: 'free', notes: line, dirs: '' }); toast(tr('cvUseIdea'), 'success'); }
@@ -134,7 +135,7 @@ export async function fixOut() {
     if (get(settings).autoNikud && HEBREW_RE.test(text)) { coverStep.set('nikud'); try { text = await orAbort(nikudLyrics(text, null, voice), ctrl.signal); } catch {} }
     setCover({ output: text, ...(text !== was ? { applied: false, forSong: get(song).id, at: Date.now() } : {}) });
     toast(tr('fxDone'), 'success');
-  } catch (e) { if (e.code !== 'aborted') toast(tr('fxFail'), 'error', 5000); }
+  } catch (e) { if (e.code !== 'aborted') toast(failMsg('fxFail', e), 'error', 6000); }
   finally { coverAbort.current = null; coverStep.set(''); }
 }
 export function revertFix() { const c = get(coverState); if (!c.fix?.before) return; setCover({ output: c.fix.before, fix: null, applied: false, forSong: get(song).id, at: Date.now() }); }

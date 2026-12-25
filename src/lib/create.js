@@ -8,6 +8,7 @@ import { song, actions } from './song.js';
 import { settings, setSetting } from './settings.js';
 import { t } from './i18n.js';
 import { toast } from './toast.js';
+import { errMsg, failMsg } from './aiError.js';
 import { generate, busy, orAbort } from './ai.js';
 import { nikudLyrics, unvocalizedWords, HEBREW_RE } from './hebrew/nikud.js';
 import { genState, setGen, setGenOf, genOf, genRun, genErr, blankMix, genAbort, resetGen, isPending, aside, bringBack, swap, resultOf } from './genState.js';
@@ -41,7 +42,6 @@ export const mine = derived([genRun, song], ([r, s]) => (r?.songId === s.id ? r 
 export const working = derived([busy, genRun], ([b, r]) => b || !!r);
 /** the run that works on the lyrics (not on titles or cover art) */
 export const lyricRun = derived(mine, m => (m && m.mode !== 'titles' && m.mode !== 'cover' ? m : null));
-export const errMsg = code => (tr('aiErr_' + code) !== 'aiErr_' + code ? tr('aiErr_' + code) : tr('aiErr_api_error'));
 /** the last failure for the song on screen: { text, detail } | null */
 export const genFail = derived([genErr, song, t], ([e, s]) => (e && e.songId === s.id ? { text: errMsg(e.code), detail: e.detail, mode: e.mode } : null));
 
@@ -195,7 +195,7 @@ export async function run(mode) {
     put({ output: text, usage: res.meta?.usage || null });
     if (auto.fix && HEBREW_RE.test(text) && !signal.aborted) {
       try { const f = await fixText(text, mode, r, { style, form: st.form, language: st.language, music: fields.music }); text = f.output; put(f); }
-      catch (e) { if (e.code !== 'aborted') toast(tr('fxFail'), 'error', 5000); }
+      catch (e) { if (e.code !== 'aborted') toast(failMsg('fxFail', e), 'error', 6000); }
     }
     if (auto.nikud && HEBREW_RE.test(text) && !signal.aborted) {
       text = await vocalize(text, r);
@@ -263,7 +263,7 @@ export async function fixOut() {
     if (genOf(r.songId)?.output !== was) return toast(tr('resultChanged'), 'error', 5000);
     setGenOf(r.songId, { fix: f.fix, ...(text !== was ? { output: text, applied: false } : {}) });
     toast(tr('fxDone'), 'success');
-  } catch (e) { if (e.code !== 'aborted') toast(tr('fxFail'), 'error', 5000); }
+  } catch (e) { if (e.code !== 'aborted') toast(failMsg('fxFail', e), 'error', 6000); }
   finally { r.end(); left(r); }
 }
 export function revertFix() { const g = get(genState); if (!g.fix?.before) return; setGen({ output: g.fix.before, fix: null, applied: false }); }
