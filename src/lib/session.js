@@ -13,6 +13,7 @@ import { coverState, coverStep, setCover } from './coverState.js';
 import { parseLyrics, parseWild } from './lyricsParse.js';
 import { autoTitle } from './launch.js';
 import { FORMS } from './data/forms.js';
+import { saidIn } from './hebrew/say.js';
 import { uid } from './persist.js';
 import { t } from './i18n.js';
 import { toast } from './toast.js';
@@ -27,6 +28,8 @@ export function keepFormApart() { carry = 'apart'; }
 const inLibrary = id => get(songs).find(x => x.id === id);
 const nameOf = s => (s?.title || '').trim() || get(t)('untitled');
 
+/** the words in it that are written the other way for Suno go with the song (songTools.js does it for the open one) */
+function noteSaid(entry) { const said = saidIn(entry.sections.map(x => x.text).join('\n')); if (said.length) entry.said = said; }
 /** lyrics written for a song that is not open: make sure they can be reached, and say where they are */
 export function settleLeft(songId) {
   const g = genOf(songId), tr = get(t);
@@ -41,6 +44,7 @@ export function settleLeft(songId) {
   if (!sections.length) return;
   const now = Date.now();
   const entry = { ...from, sections, style: w?.style || from.style, updatedAt: now, createdAt: now, versions: [], deleted: false };
+  noteSaid(entry);
   entry.title = w?.title || autoTitle(entry);
   songs.update(l => [...l, entry]);
   setGenOf(songId, { applied: true });
@@ -61,6 +65,7 @@ export function settleCover(songId, left = null) {
   const now = Date.now(), base = blankSong();
   const entry = { ...base, ...(left ? { voice: left.voice, artist: left.artist } : {}), sections, style: w.style || '', updatedAt: now, createdAt: now, versions: [], deleted: false,
     ...(src || title ? { coverOf: src ? { id: src.id, title } : { title } } : {}) };
+  noteSaid(entry);
   entry.title = w.title || autoTitle(entry);
   songs.update(l => [...l, entry]);
   setCover({ applied: true });

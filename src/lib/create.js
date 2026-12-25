@@ -11,6 +11,7 @@ import { toast } from './toast.js';
 import { errMsg, failMsg } from './aiError.js';
 import { generate, busy, orAbort } from './ai.js';
 import { nikudLyrics, unvocalizedWords, HEBREW_RE } from './hebrew/nikud.js';
+import { soften } from './hebrew/say.js';
 import { genState, setGen, setGenOf, genOf, genRun, genErr, blankMix, genAbort, resetGen, isPending, aside, bringBack, swap, resultOf } from './genState.js';
 import { insertGen } from './pending.js';
 import { settleLeft } from './session.js';
@@ -230,7 +231,7 @@ export async function runExtra(mode) {
   // about the words just written, when they are not in the editor yet
   if (isPending(g)) {
     const w = get(wild);
-    fields.lyrics = lyricsOf(g);
+    fields.lyrics = soften(lyricsOf(g), { said: [] });
     if (w?.title) fields.title = w.title;
     if (w?.style) fields.style = w.style;
   }

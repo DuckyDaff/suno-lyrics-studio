@@ -1,14 +1,20 @@
 <script>
   /** How the vocalized words are written for Suno: a ו that nikud replaced, and words with a dagesh that Suno may sing soft. */
-  import { sayings, sayWord, sayBack, sayAll, fillVav, lock } from '../../lib/songTools.js';
+  import { sayings, sayWord, sayBack, sayAll, sayForget, fillVav, applyAll, lock } from '../../lib/songTools.js';
   import { t } from '../../lib/i18n.js';
 
   let open = $state(false);
-  const thin = $derived($sayings.thin), risky = $derived($sayings.risky), done = $derived($sayings.done);
+  const thin = $derived($sayings.thin), risky = $derived($sayings.risky), done = $derived($sayings.done), kept = $derived($sayings.kept), book = $derived($sayings.book);
 </script>
 
-{#if thin.length || risky.length || done.length}
+{#if book || thin.length || risky.length || done.length}
   <div class="fx say">
+    {#if book}
+      <div class="row">
+        <span class="what">{$t('sayOld')} <small>{$t('sayOldWhy')}</small></span>
+        <button class="act" onclick={() => applyAll('fresh')} disabled={$lock}>{$t('sayOldBtn')}</button>
+      </div>
+    {/if}
     {#if thin.length}
       <div class="row">
         <span class="what">{$t('sayThin', { n: thin.length })} <small dir="rtl">{thin.slice(0, 3).map(([w, f]) => `${w} ← ${f}`).join(' · ')}</small></span>
@@ -16,13 +22,19 @@
       </div>
     {/if}
     {#if risky.length || done.length}
-      <button class="hd" aria-expanded={open} onclick={() => (open = !open)}>{risky.length ? $t('sayRisky', { n: risky.length }) : $t('sayNoRisky')} <span class="car">{open ? '▴' : '▾'}</span></button>
+      <button class="hd" aria-expanded={open} onclick={() => (open = !open)}>{risky.length ? $t('sayRisky', { n: risky.length }) : $t('sayNoRisky')} <span class="car" aria-hidden="true">{open ? '▴' : '▾'}</span></button>
       {#if open}
         {#if risky.length}
           <p>{$t('sayWhy')}</p>
           <div class="chips" dir="rtl">
             {#each risky as [w, how] (w)}<button class="chip" onclick={() => sayWord(w)} disabled={$lock} aria-label={$t('sayWord', { w, how })}><b>{w}</b> <span>{how}</span></button>{/each}
           </div>
+          {#if kept.length}
+            <p>{$t('sayKept')}</p>
+            <div class="chips" dir="rtl">
+              {#each kept as [w, how] (w)}<button class="chip" onclick={() => sayForget(w)} aria-label={$t('sayForget', { how })}><b>{how}</b> <span aria-hidden="true">✕</span></button>{/each}
+            </div>
+          {/if}
           {#if risky.length > 1}<div><button class="act" onclick={sayAll} disabled={$lock}>{$t('sayAll')}</button></div>{/if}
         {/if}
         {#if done.length}

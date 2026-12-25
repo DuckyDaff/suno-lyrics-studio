@@ -120,7 +120,7 @@ export function deleteSong(id) {
 
 const bodyOf = v => JSON.stringify([v.title || '', v.style || '', v.exclude || '', (v.sections || []).map(q => [q.name, q.text || ''])]);
 const hasBody = s => !!(s.style || '').trim() || (s.sections || []).some(q => (q.text || '').trim());
-const versionOf = (s, auto, ts = Date.now()) => ({ ts, label: '', ...(auto ? { auto: true } : {}), title: s.title, style: s.style, exclude: s.exclude, sections: s.sections.map(q => ({ ...q })) });
+const versionOf = (s, auto, ts = Date.now()) => ({ ts, label: '', ...(auto ? { auto: true } : {}), title: s.title, style: s.style, exclude: s.exclude, sections: s.sections.map(q => ({ ...q })), ...(s.said?.length ? { said: s.said } : {}) });
 function addVersion(s, auto) {
   const v = versionOf(s, auto);
   // deleted on another device while it is open here: whoever keeps working on it wants it back
@@ -156,7 +156,7 @@ export function restoreVersion(songId, ts) {
   const cur = get(song);
   keepVersion(cur.id === songId ? cur : e);
   // an edit like any other: the library and the cloud get the restored words
-  song.set({ ...strip(e), title: v.title, style: v.style, exclude: v.exclude || '', sections: v.sections.map(q => ({ ...q })), updatedAt: stamp(e.updatedAt) });
+  song.set({ ...strip(e), title: v.title, style: v.style, exclude: v.exclude || '', sections: v.sections.map(q => ({ ...q })), said: v.said || [], updatedAt: stamp(e.updatedAt) });
   resetHistory();
   return true;
 }
@@ -207,14 +207,17 @@ export function mergeRemote(remote, confirmedAt = () => 0) {
       const del = [...new Set([...(r.delVersions || []), ...(l?.delVersions || [])])].sort((a, b) => a - b).slice(-MAX_DEL);
       const lost = l && newer && (l.updatedAt || 0) > confirmedAt(r.id) && hasBody(l) && bodyOf(l) !== bodyOf(r)
         && !(l.versions || []).some(v => bodyOf(v) === bodyOf(l)) ? [versionOf(l, true)] : [];
+      // the same words, and one side has noted which of them were written the other way for Suno (songTools.js)
+      const said = [...new Set([...(l?.said || []), ...(r.said || [])])], same = !!l && !newer && r.updatedAt === l.updatedAt && said.length > 0;
       const merged = {
         ...(newer ? { ...r, createdAt: r.createdAt || l?.createdAt || r.updatedAt } : l),
         versions: normVersions([...lost, ...(r.versions || []), ...(l?.versions || [])], del),
         ...(del.length ? { delVersions: del } : {}),
+        ...(same ? { said } : {}),
       };
       // versions or deletions the cloud has not seen yet
       if (tsOf(forCloud(merged).versions) !== tsOf(r.versions) || del.join() !== [...(r.delVersions || [])].sort((a, b) => a - b).join()) needPush.add(r.id);
-      if (!newer && tsOf(merged.versions) === tsOf(l.versions) && del.length === (l.delVersions || []).length) continue;
+      if (!newer && !(same && said.length > (l.said || []).length) && tsOf(merged.versions) === tsOf(l.versions) && del.length === (l.delVersions || []).length) continue;
       i >= 0 ? (next[i] = merged) : next.push(merged);
       if (newer && get(song).id === r.id) changedCurrent = true;
     }

@@ -39,7 +39,7 @@
     const songId = $song.id, secId = sec.id, was = ta.value;
     try {
       let out, ambiguous = [];
-      if (kind === 'nikud') { const r = await nikudWithHomographs(text); out = r.text; ambiguous = r.ambiguous; }
+      if (kind === 'nikud') { const r = await nikudWithHomographs(text, undefined, { whole: $song.sections.map(x => x.text || '').join('\n') }); out = r.text; ambiguous = r.ambiguous; }
       else if (kind === 'latin') { let src = text; try { src = await nakdan(text); } catch {} out = latinize(src); }
       else out = phonetic(text);
 

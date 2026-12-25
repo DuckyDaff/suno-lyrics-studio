@@ -15,6 +15,7 @@ import { generate, busy, orAbort } from './ai.js';
 import { parseWild, parseLines } from './lyricsParse.js';
 import { buildLyrics } from './suno.js';
 import { nikudLyrics, unvocalizedWords, HEBREW_RE } from './hebrew/nikud.js';
+import { soften } from './hebrew/say.js';
 import { copyText } from './clipboard.js';
 import { toast } from './toast.js';
 import { errMsg, failMsg } from './aiError.js';
@@ -27,12 +28,15 @@ const tr = (key, vars) => get(t)(key, vars);
 /** how many places on screen show the cover and its errors now; with none, a failure is told in a message */
 export const watching = { cover: 0 };
 
+/** the words of a song, and not the way they are written for Suno (מְחַקֶּה is not "imitates") */
+const wordsOf = s => { const l = buildLyrics(s); return soften(l, { said: s.said || [] }); };
+
 export const ideasBusy = writable(false);
 /** the song (or text) the cover is made from */
 export const source = derived([coverState, songList], ([c, lib]) => {
   const s = c.source === 'library' ? lib.find(x => x.id === c.songId) || null : null;
   const title = c.source === 'library' ? s?.title || '' : c.source === 'paste' ? c.title : '';
-  const lyrics = c.source === 'library' ? (s ? buildLyrics(s) : '') : c.source === 'paste' ? c.lyrics : '';
+  const lyrics = c.source === 'library' ? (s ? wordsOf(s) : '') : c.source === 'paste' ? c.lyrics : '';
   return { song: s, title, lyrics, has: c.source === 'idea' ? !!c.idea.trim() : !!lyrics.trim(),
     second: lib.find(x => x.id === c.secondId) || null };
 });
@@ -54,7 +58,7 @@ function fields(mode) {
     mode, model: get(settings).aiModel === 'fast' ? 'fast' : 'quality',
     idea: c.source === 'idea' ? c.idea : '',
     srcTitle: src.title, srcLyrics: src.lyrics, srcStyle: src.song?.style || '',
-    secondTitle: r.needsSecond ? src.second?.title || '' : '', secondLyrics: r.needsSecond && src.second ? buildLyrics(src.second) : '',
+    secondTitle: r.needsSecond ? src.second?.title || '' : '', secondLyrics: r.needsSecond && src.second ? wordsOf(src.second) : '',
     recipe: r.prompt, target: r.needsTarget ? label : c.targetText.trim(), touchRule: tc.prompt, keepWords: c.touch === 'keep',
     // "Original language" = keep whatever the song is written in, no translation
     targetLanguage: c.language === ORIGINAL ? 'the same language as the original song (do not translate; keep its dialect and slang)'

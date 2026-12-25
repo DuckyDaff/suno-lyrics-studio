@@ -12,6 +12,7 @@ import { genState } from './genState.js';
 import { settings } from './settings.js';
 import { generate, orAbort } from './ai.js';
 import { nikudLyrics } from './hebrew/nikud.js';
+import { soften, asInSong } from './hebrew/say.js';
 import { passBusy } from './sectionPass.js';
 import { fillLeft, voiceOf } from './songs.js';
 import { parseLyrics } from './lyricsParse.js';
@@ -29,12 +30,12 @@ song.subscribe(s => { const r = get(sectionRun); if (r && s.id !== r.songId) ctr
 /** the nearest section with words before / after `id` */
 function neighbours(sections, id) {
   const i = sections.findIndex(s => s.id === id);
-  const has = s => (s.text || '').trim();
+  const has = s => (s.text || '').trim(), whole = sections.map(s => s.text).join('\n'), words = s => soften(s?.text || '', { whole });
   const prev = sections.slice(0, i).reverse().find(has);
   const next = sections.slice(i + 1).find(has);
   return {
-    prev_name: sections[i - 1]?.name || '', prev_text: prev?.text || '',
-    next_name: sections[i + 1]?.name || '', next_text: next?.text || '',
+    prev_name: sections[i - 1]?.name || '', prev_text: words(prev),
+    next_name: sections[i + 1]?.name || '', next_text: words(next),
   };
 }
 
@@ -49,6 +50,7 @@ async function runSectionOp(sec, op, hint) {
   const cur = get(song), g = get(genState);
   const songId = cur.id, secId = sec.id, was = sec.text || '';
   const base = op === 'continue' ? was.replace(/\s+$/, '') : '';
+  const whole = cur.sections.map(s => s.text).join('\n');
   const join = x => (base ? `${base}\n${x}` : x);
   const lang = /[א-ת]/.test(was || cur.sections.map(s => s.text).join('')) ? 'Hebrew' : 'English';
   const mine = new AbortController();
@@ -58,7 +60,7 @@ async function runSectionOp(sec, op, hint) {
   let got = '';
   try {
     const r = await generate(
-      { mode: 'section', op, section: sec.name, section_text: was, language: lang,
+      { mode: 'section', op, section: sec.name, section_text: soften(was, { whole }), language: lang,
         ...(hint.trim() ? { idea: hint.trim() } : {}),
         ...(op === 'write' ? neighbours(cur.sections, secId) : {}),
         ...(g.musicOn ? { music: { ...g.music, bars: [] }, bars: g.music.bars.find(r => r.name.toLowerCase() === sec.name.split(':')[0].trim().toLowerCase())?.bars } : {}) },
@@ -70,9 +72,10 @@ async function runSectionOp(sec, op, hint) {
     if (get(settings).autoNikud && /[א-ת]/.test(r.text) && op !== 'translate' && op !== 'backing') {
       show({ step: 'nikud', draft: out });
       // the words are ready: stopping now only gives up the nikud
-      try { out = await orAbort(nikudLyrics(out, null, voiceOf(songId) ?? (cur.voice || '')), mine.signal); }
+      try { out = await orAbort(nikudLyrics(out, null, voiceOf(songId) ?? (cur.voice || ''), { whole }), mine.signal); }
       catch (e) { if (e.code === 'aborted' && get(song).id !== songId) throw e; }
     }
+    out = asInSong(out, cur.said);
     put(out);
     return out;
   } catch (e) {
@@ -122,13 +125,15 @@ export async function arrangeSection(sec, opts) {
 }
 async function arrange(sec, { signal } = {}) {
   const was = sec.text, { id: songId, voice } = get(song), secId = sec.id, name = sec.name;
+  const whole = get(song).sections.map(s => s.text).join('\n');
   const lang = /[א-ת]/.test(was || '') ? 'Hebrew' : /[a-z]/i.test(was || '') ? 'English' : '';
   const r = await generate(
-    { mode: 'section', op: 'arrange', section: name, section_text: was, ...(lang ? { language: lang } : {}) },
+    { mode: 'section', op: 'arrange', section: name, section_text: soften(was, { whole }), ...(lang ? { language: lang } : {}) },
     null, { signal }
   );
   let out = r.text.trim();
-  if (get(settings).autoNikud && /[א-ת]/.test(out)) { try { out = await nikudLyrics(out, null, voice || ''); } catch {} }
+  if (get(settings).autoNikud && /[א-ת]/.test(out)) { try { out = await nikudLyrics(out, null, voice || '', { whole }); } catch {} }
+  out = asInSong(out, get(song).id === songId ? get(song).said : []);
   // split into parts when the answer carries tags; otherwise it is the section's new text
   const parts = /^\s*\[[^\]\n]+\]\s*$/m.test(out) ? parseLyrics(out) : [{ name, text: out }];
   if (!parts.length || !parts.some(p => (p.text || '').trim())) throw Object.assign(new Error('bad_arrange'), { code: 'api_error' });

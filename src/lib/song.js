@@ -1,6 +1,7 @@
 import { writable, get, derived } from 'svelte/store';
 import { debounce, put, saver, uid } from './persist.js';
 import { nextName } from './sections.js';
+import { newSaid } from './hebrew/say.js';
 
 const KEY = 'melodraft_v2_song';
 
@@ -45,8 +46,8 @@ song.subscribe(save);
 
 /* ── undo / redo ── */
 const LIMIT = 60;
-/* a snapshot leaves out updatedAt: the same content is the same step */
-const snapOf = s => { const { updatedAt, ...rest } = s; return JSON.stringify(rest); };
+/* a step is the content without updatedAt; said (which of its words are written the other way for Suno) goes with it, and makes no step of its own */
+const snapOf = s => { const { updatedAt, said, ...rest } = s; return { snap: JSON.stringify(rest), said }; };
 let history = [snapOf(get(song))];
 let ptr = 0;
 export const canUndo = writable(false);
@@ -54,10 +55,10 @@ export const canRedo = writable(false);
 function syncFlags() { canUndo.set(ptr > 0); canRedo.set(ptr < history.length - 1); }
 
 function commit() {
-  const snap = snapOf(get(song));
-  if (snap === history[ptr]) return;
+  const now = snapOf(get(song));
+  if (now.snap === history[ptr].snap) { history[ptr] = now; return; }
   history = history.slice(0, ptr + 1);
-  history.push(snap);
+  history.push(now);
   if (history.length > LIMIT) history.shift();
   ptr = history.length - 1;
   syncFlags();
@@ -70,7 +71,8 @@ export const stamp = prev => Math.max(Date.now(), (prev || 0) + 1);
 function restore(i) {
   ptr = i;
   // undo is an edit too: with its old time the next cloud sync would bring the undone text back
-  song.set({ ...JSON.parse(history[ptr]), updatedAt: stamp(get(song).updatedAt) });
+  const { snap, said } = history[ptr];
+  song.set({ ...JSON.parse(snap), ...(said ? { said } : {}), updatedAt: stamp(get(song).updatedAt) });
   syncFlags();
 }
 // commit() first: words typed in the last moment are a step of their own, not lost
@@ -86,6 +88,8 @@ function mutate(fn, { typing = false } = {}) {
   song.update(cur => {
     const s = { ...cur, sections: cur.sections.map(x => ({ ...x })) };
     fn(s);
+    const old = new Map(cur.sections.map(x => [x.id, x.text || ''])), add = s.sections.flatMap(x => newSaid(old.get(x.id) || '', x.text || ''));
+    if (add.length) s.said = [...new Set([...(s.said || []), ...add])];
     s.updatedAt = stamp(cur.updatedAt);
     return s;
   });
@@ -136,9 +140,10 @@ export const actions = {
   /**
    * Write new text into several sections in one undo step. items: [{ id, was, text }].
    * A section whose text is no longer `was` (the user edited it meanwhile) or that is gone is left alone.
+   * said: keys of words that are written the other way for Suno in it (say.js).
    * Returns { done: [ids written], skipped: [ids left alone] }.
    */
-  putTexts: items => {
+  putTexts: (items, said = []) => {
     const secs = get(song).sections, write = [], skipped = [];
     for (const it of items) {
       const x = secs.find(q => q.id === it.id);
@@ -146,7 +151,10 @@ export const actions = {
       if (!x || (it.was != null && (x.text || '') !== it.was)) skipped.push(it.id);
       else write.push(it);
     }
-    if (write.length) mutate(s => { for (const it of write) s.sections.find(q => q.id === it.id).text = it.text; });
+    if (write.length) mutate(s => {
+      for (const it of write) s.sections.find(q => q.id === it.id).text = it.text;
+      if (said.length) s.said = [...new Set([...(s.said || []), ...said])];
+    });
     return { done: write.map(it => it.id), skipped };
   },
   /** put these exact sections (ids, direction) back */

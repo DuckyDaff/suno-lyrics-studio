@@ -1,20 +1,16 @@
 <script>
   import { actions } from '../../lib/song.js';
   import { homographs } from '../../lib/ui.js';
+  import { genderIn, putGender } from '../../lib/hebrew/say.js';
   import { t } from '../../lib/i18n.js';
 
   let { sec } = $props();
-  const items = $derived($homographs.get(sec.id) || []);
+  /* the text says which form is in it, so the bar is right also after an undo, or when a word is written another way */
+  const items = $derived(($homographs.get(sec.id) || []).map(x => ({ ...x, ...genderIn(sec.text || '', x) })).filter(x => x.current));
 
   function choose(item, gender) {
-    const next = gender === 'masc' ? item.masc : item.fem;
-    if (item.current === next) return;
-    const text = (sec.text || '').split(item.current).join(next);
-    actions.setText(sec.id, text);
-    homographs.update(m => {
-      const list = (m.get(sec.id) || []).map(x => x === item ? { ...x, current: next, gender } : x);
-      const nm = new Map(m); nm.set(sec.id, list); return nm;
-    });
+    const text = putGender(sec.text || '', item, gender);
+    if (text !== sec.text) actions.setText(sec.id, text);
   }
   function dismiss() { homographs.update(m => { const nm = new Map(m); nm.delete(sec.id); return nm; }); }
 </script>

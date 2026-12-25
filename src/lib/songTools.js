@@ -10,8 +10,8 @@ import { takeSnap, applyPass, passBusy, passes, undone, addPass, takeBack, canPu
 import { runSunoFix, breathless } from './sunoFix.js';
 import { nikudLyrics, nikudWithHomographs, nakdan, unvocalizedWords, HEBREW_RE } from './hebrew/nikud.js';
 import { latinize, phonetic } from './hebrew/translit.js';
-import { thinWords, onLines } from './hebrew/sunoSpell.js';
-import { say, sayList, learn, forget, rewrite, write } from './hebrew/say.js';
+import { say, sayList, forSunoOn, ownWords, learn, learnKeys, forget, rewrite, rewriteAll, spelled, isTextbook, keyOf } from './hebrew/say.js';
+import { songs, needPush } from './songs.js';
 import { genState } from './genState.js';
 import { busy } from './ai.js';
 import { sectionRun } from './sectionWrite.js';
@@ -114,47 +114,79 @@ export function synRedo() {
 }
 export const hideMarks = () => synMarks.set({});
 
+/* ── the song carries the words that are written the other way in it: another device knows the way back too ── */
+const none = [];
+const said = derived(song, s => s?.said || none);
+said.subscribe(ownWords);
+const taught = new WeakSet();
+songs.subscribe(list => {
+  const keys = [];
+  for (const s of list) for (const x of [s, ...(s.versions || [])]) if (x.said?.length && !taught.has(x.said)) { taught.add(x.said); keys.push(...x.said); }
+  if (keys.length) learnKeys(keys, false);
+});
+said.subscribe(keys => { if (keys.length) learnKeys(keys, false); });
+
 /* ── how vocalized words are written for Suno: a ו that nikud replaced, and words that Suno may miss ── */
-const quiet = { thin: [], risky: [], done: [] };
-/** { thin: [[word, with its ו]], risky: [[word, how it can be written]], done: [[as it is written, word]] } */
-export const sayings = derived([lyrics, settings, say], ([l, set]) => (set.sunoNikud !== false && HEBREW_RE.test(l) ? { thin: thinWords(l), ...sayList(l) } : quiet));
+const quiet = { thin: [], risky: [], done: [], kept: [], book: false };
+/** the lists of sayList(); book: the song has textbook nikud, from before the site wrote it for Suno */
+export const sayings = derived([lyrics, settings, say, said], ([l, set, , own]) => (set.sunoNikud !== false && HEBREW_RE.test(l) ? { ...sayList(l, own), book: isTextbook(l) } : quiet));
 /** fn on the words of every section, in one undo step */
-function respell(fn) {
-  const items = get(song).sections.filter(x => HEBREW_RE.test(x.text || '')).map(x => ({ id: x.id, was: x.text, text: fn(x.text) })).filter(x => x.text !== x.was);
-  if (!items.length) return;
-  actions.putTexts(items);
-  // the masculine / feminine bar looks for its words as they are in the text
-  homographs.update(m => new Map([...m].map(([id, l]) => [id, items.some(x => x.id === id) ? l.map(x => ({ ...x, masc: fn(x.masc), fem: fn(x.fem), current: fn(x.current) })) : l])));
+function respell(fn, said) {
+  const whole = get(lyrics);
+  const items = get(song).sections.filter(x => HEBREW_RE.test(x.text || '')).map(x => ({ id: x.id, was: x.text, text: fn(x.text, whole) })).filter(x => x.text !== x.was);
+  if (items.length) actions.putTexts(items, said);
 }
+function noteSaid() {
+  const s = get(song), add = [...new Set(get(sayings).done.map(([, w]) => keyOf(w)))].filter(k => !(s.said || none).includes(k));
+  if (!add.length) return;
+  needPush.add(s.id);
+  song.update(x => ({ ...x, said: [...(x.said || none), ...add] }));
+}
+// a moment later, when a song that is just being opened is open
+sayings.subscribe(({ done }) => { if (done.length) Promise.resolve().then(noteSaid); });
 /** one word, in this song and in the next ones */
-export function sayWord(w) { if (get(lock)) return; learn([w], true); respell(x => rewrite(x, w)); }
+export function sayWord(w) { if (get(lock)) return; learn([w], true); respell((x, whole) => rewrite(x, w, false, whole), [keyOf(w)]); }
 /** and back */
-export function sayBack(w) { if (get(lock)) return; respell(x => rewrite(x, w, true)); forget(w); }
+export function sayBack(w) {
+  if (get(lock)) return;
+  respell((x, whole) => rewrite(x, w, true, whole)); forget(w);
+  const k = keyOf(w);
+  if (get(song).said?.includes(k)) song.update(s => ({ ...s, said: s.said.filter(x => x !== k) }));
+}
 /** all of them, in this song only */
 export function sayAll() {
   if (get(lock)) return;
   const list = get(sayings).risky.map(([w]) => w);
-  learn(list, false); respell(x => list.reduce((s, w) => rewrite(s, w), x));
+  learn(list, false); respell((x, whole) => rewrite(x, list, false, whole), list.map(keyOf));
 }
-export function fillVav() { if (!get(lock)) respell(x => onLines(x, write)); }
+/** a word that is remembered, and is not written that way now: not in the next songs either */
+export const sayForget = w => forget(w);
+export function fillVav() {
+  if (get(lock)) return;
+  respell((x, whole) => rewriteAll(x, { whole }));
+  // the masculine / feminine bar looks for its words as they are written now
+  homographs.update(m => new Map([...m].map(([id, l]) => [id, l.map(x => ({ ...x, masc: spelled(x.masc), fem: spelled(x.fem) }))])));
+}
 
 /* ── nikud, Latin letters or phonetic spelling for the whole song ── */
-/** kind: 'nikud' (all the words anew) | 'bare' (only the ones without nikud) | 'latin' | 'phonetic' */
+/** kind: 'nikud' (words that have nikud keep it) | 'fresh' (all of it from the beginning, for an old song) | 'bare' (only the ones without nikud) | 'latin' | 'phonetic' */
 export async function applyAll(kind) {
   if (get(lock)) return;
   const secs = get(song).sections.filter(s => (s.text || '').trim());
   if (!secs.length) return toast(tr('toastEmpty'), 'error');
   passBusy.set('all');
-  const songId = get(song).id, items = secs.map(s => ({ id: s.id, name: s.name, was: s.text })), amb = new Map();
+  const songId = get(song).id, items = secs.map(s => ({ id: s.id, name: s.name, was: s.text })), amb = new Map(), whole = get(lyrics);
   try {
     for (const it of items) {
-      if (kind === 'nikud' || kind === 'bare') { const r = await nikudWithHomographs(it.was, undefined, { bare: kind === 'bare' }); it.text = r.text; amb.set(it.id, r.ambiguous); }
+      if (['nikud', 'fresh', 'bare'].includes(kind)) { const r = await nikudWithHomographs(it.was, undefined, { bare: kind === 'bare', fresh: kind === 'fresh', whole }); it.text = r.text; amb.set(it.id, r.ambiguous); }
       else if (kind === 'latin') { let src = it.was; try { src = await nakdan(it.was); } catch {} it.text = latinize(src); }
       else it.text = phonetic(it.was);
     }
     if (get(song).id !== songId) return toast(tr('passGone'), '', 5000);
     // one undo step; a section edited while this ran stays as the user left it
     const { skipped } = actions.putTexts(items);
+    // textbook nikud from beginning to end: no word is written the other way any more
+    if (!forSunoOn() && ['nikud', 'fresh'].includes(kind) && !skipped.length && get(song).said?.length) song.update(s => ({ ...s, said: [] }));
     homographs.update(m => { const nm = new Map(m); for (const [id, l] of amb) if (!skipped.includes(id)) l.length ? nm.set(id, l) : nm.delete(id); return nm; });
     toast(tr('toastAllDone', { n: items.length - skipped.length }), 'success');
     const kept = items.filter(it => skipped.includes(it.id)).map(it => it.name);

@@ -38,7 +38,14 @@ export function transliterateHebrew(text) {
     if (c === 'י') {
       const last = out[out.length - 1] ?? '';
       if (marks.includes('ִ')) { if (last !== 'i') out += 'i'; i = j; continue; }
-      if (!marks.length && 'aeiou'.includes(last)) { if (last !== 'i') out += 'i'; i = j; continue; }
+      const next = /^([וי])([\u05b0-\u05c7]*)(.?)/u.exec(chars.slice(j, j + 6).join('')) || [];
+      if (!marks.length && next[1] === 'י' && /[\u05b0-\u05bb]/.test(next[2])) { i = j; continue; }             // חַייָב, בִּנְייָן: the second one is the sound
+      if (!marks.length && last && 'aeiou'.includes(last)) {
+        if (last === 'a' && next[1] === 'ו' && !next[2] && !/[א-ת]/.test(next[3])) { i = j; continue; }       // עַכְשָׁיו, עָלָיו
+        if (next[1] === 'ו' && (/\u05b9/.test(next[2]) || (next[2] === '\u05bc'))) { out += 'y'; i = j; continue; }     // הַיוֹם, קִיוּם
+        if (last !== 'i') out += 'i';
+        i = j; continue;
+      }
       out += 'y' + vowels(); i = j; continue;
     }
     if (c === 'ש') { out += (marks.includes('ׂ') ? 's' : 'sh') + vowels(); i = j; continue; }

@@ -3,6 +3,7 @@ import { user } from './auth.js';
 import { settings } from './settings.js';
 import { song } from './song.js';
 import { limits, buildLyrics } from './suno.js';
+import { soften } from './hebrew/say.js';
 import { activeArtist, artistPayload } from './artists.js';
 
 /** true while a generation is streaming (any mode) */
@@ -28,7 +29,7 @@ export async function generate(fields, onDelta, { signal } = {}) {
     limit: limits(s.sunoVersion).lyrics,
     title: cur.title,
     style: fields.style ?? cur.style,
-    lyrics: fields.lyrics ?? buildLyrics(cur),
+    lyrics: fields.lyrics ?? soften(buildLyrics(cur)),       // the words themselves, not the way they are written for Suno
     producerTag: s.producerTagOn && tag ? tag : '',
     artist: artistPayload(art),
     voice: cur.voice || '',

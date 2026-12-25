@@ -15,12 +15,12 @@ export async function applyVoice(v) {
   actions.setVoice(v);
   if (!v) return 0;
   passBusy.set('voice');          // nothing else writes into the sections meanwhile
-  const songId = get(song).id, items = [];
+  const songId = get(song).id, items = [], whole = get(song).sections.map(x => x.text || '').join('\n');
   let n = 0;
   try {
     for (const { id, text } of get(song).sections.map(x => ({ id: x.id, text: x.text || '' }))) {
       if (!HEBREW_RE.test(text)) continue;
-      const r = await regenderLyrics(text, v);
+      const r = await regenderLyrics(text, v, whole);
       if (r.changed) items.push({ id, was: text, text: r.text, n: r.changed });
     }
     if (get(song).id !== songId) return 0;          // another song is open now
