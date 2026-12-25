@@ -28,6 +28,9 @@ textarea { resize: none; }
 .mono { font-family: var(--font-mono); }
 .muted { color: var(--tx1); }
 .faint { color: var(--tx2); }
+/* pictures on labels belong to the classic design; .nx and .noem are parts only the new one shows */
+html:not([data-design="new"]) :is(.nx, .noem) { display: none; }
+[data-design="new"] .emj { display: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 /* shared form controls */

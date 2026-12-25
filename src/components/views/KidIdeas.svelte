@@ -7,7 +7,8 @@
   import { actions } from '../../lib/song.js';
   import { newSong } from '../../lib/songs.js';
   import { keepFormApart } from '../../lib/session.js';
-  import { view, wsTab, mobileTab, homographs } from '../../lib/ui.js';
+  import { homographs } from '../../lib/ui.js';
+  import { goCreate } from '../../lib/stage.js';
   import { t } from '../../lib/i18n.js';
   import { toast } from '../../lib/toast.js';
   import { copyText } from '../../lib/clipboard.js';
@@ -97,7 +98,7 @@
     actions.setTitle('');
     setGen({ idea: brief(it, $settings.kidName || 'Gala'), form: st?.form || "children's song", language: 'Hebrew', useStyle: !!st, output: '', outMode: '' });
     setStatus(it, 'used');
-    view.set('editor'); wsTab.set('ai'); mobileTab.set('ai');
+    goCreate();
     toast($t('kidTaken'), 'success');
   }
   async function sendSong() {
@@ -130,7 +131,7 @@
 
 <div class="page">
   <header class="hd">
-    <h1>🧒 {$t('kidTitle', { n: $settings.kidName || 'גאלה' })}</h1>
+    <h1><span class="emj">🧒</span> {$t('kidTitle', { n: $settings.kidName || 'גאלה' })}</h1>
     <Button variant="ghost" size="sm" icon="undo" onclick={load}>{$t('refresh')}</Button>
   </header>
 
@@ -148,7 +149,7 @@
 
   <div class="filters">
     {#each ['new', 'used', 'archived', 'all'] as f}
-      <button class="chip" class:on={filter === f} onclick={() => (filter = f)}>{$t('kidF_' + f)}{#if f !== 'all'} <span class="n">{counts[f]}</span>{/if}</button>
+      <button class="chip" class:on={filter === f} aria-pressed={filter === f} onclick={() => (filter = f)}>{$t('kidF_' + f)}{#if f !== 'all'} <span class="n">{counts[f]}</span>{/if}</button>
     {/each}
   </div>
 
@@ -171,15 +172,15 @@
             {#each it.takes as tk, i (tk.id)}
               <div class="take"><span class="n">{i + 1}</span><audio controls preload="none" src={fileUrl(tk.path)}></audio><span class="faint mono">{mmss(tk.seconds)}</span></div>
             {/each}
-            <Button size="sm" onclick={() => transcribe(it)} disabled={!!busy[it.id]}>{busy[it.id] === 'transcribe' ? $t('kidTranscribing') : '📝 ' + $t('kidTranscribe')}</Button>
+            <Button size="sm" onclick={() => transcribe(it)} disabled={!!busy[it.id]}>{#if busy[it.id] === 'transcribe'}{$t('kidTranscribing')}{:else}<span class="emj">📝</span> {$t('kidTranscribe')}{/if}</Button>
           </div>
         {/if}
         {#if it.transcript}<blockquote class="tr" dir="auto">{it.transcript}</blockquote>{/if}
 
         {#if it.drawing || it.photo}
           <div class="media">
-            {#if it.drawing}<figure><img src={fileUrl(it.drawing)} alt="" /><figcaption><Button size="sm" variant="ghost" onclick={() => describe(it, 'drawing')} disabled={!!busy[it.id]}>🎨 {busy[it.id] === 'describe' ? $t('kidDescribing') : $t('kidDescribe')}</Button></figcaption></figure>{/if}
-            {#if it.photo}<figure><img src={fileUrl(it.photo)} alt="" /><figcaption><Button size="sm" variant="ghost" onclick={() => describe(it, 'photo')} disabled={!!busy[it.id]}>📷 {busy[it.id] === 'describe' ? $t('kidDescribing') : $t('kidDescribe')}</Button></figcaption></figure>{/if}
+            {#if it.drawing}<figure><img src={fileUrl(it.drawing)} alt="" /><figcaption><Button size="sm" variant="ghost" onclick={() => describe(it, 'drawing')} disabled={!!busy[it.id]}><span class="emj">🎨</span> {busy[it.id] === 'describe' ? $t('kidDescribing') : $t('kidDescribe')}</Button></figcaption></figure>{/if}
+            {#if it.photo}<figure><img src={fileUrl(it.photo)} alt="" /><figcaption><Button size="sm" variant="ghost" onclick={() => describe(it, 'photo')} disabled={!!busy[it.id]}><span class="emj">📷</span> {busy[it.id] === 'describe' ? $t('kidDescribing') : $t('kidDescribe')}</Button></figcaption></figure>{/if}
           </div>
         {/if}
         {#if it.description}<blockquote class="tr" dir="auto">{it.description}</blockquote>{/if}
@@ -188,12 +189,12 @@
           <input class="field" value={it.note || ''} placeholder={$t('kidNotePh')} onchange={e => { const note = e.target.value; ideas = ideas.map(x => x.id === it.id ? { ...x, note } : x); call('status', { id: it.id, note }).catch(() => {}); }} />
         </label>
 
-        {#if it.songPath}<div class="song">⭐ {$t('kidSongAttached')}: <b>{it.songTitle}</b><audio controls preload="none" src={fileUrl(it.songPath)}></audio></div>
-        {:else if it.songUrl}<div class="song">⭐ {$t('kidSongAttached')}: <a href={it.songUrl} target="_blank" rel="noopener">{it.songTitle || it.songUrl}</a></div>{/if}
+        {#if it.songPath}<div class="song"><span class="emj">⭐</span> {$t('kidSongAttached')}: <b>{it.songTitle}</b><audio controls preload="none" src={fileUrl(it.songPath)}></audio></div>
+        {:else if it.songUrl}<div class="song"><span class="emj">⭐</span> {$t('kidSongAttached')}: <a href={it.songUrl} target="_blank" rel="noopener">{it.songTitle || it.songUrl}</a></div>{/if}
 
         <div class="acts">
           <Button variant="primary" icon="sparkles" onclick={() => takeToCreate(it)}>{$t('kidTake')}</Button>
-          <Button variant="ghost" size="sm" onclick={() => (songForm = songForm?.id === it.id ? null : { id: it.id, url: it.songUrl || '', title: it.songTitle || '' })}>🎁 {$t('kidSendSong')}</Button>
+          <Button variant="ghost" size="sm" onclick={() => (songForm = songForm?.id === it.id ? null : { id: it.id, url: it.songUrl || '', title: it.songTitle || '' })}><span class="emj">🎁</span> {$t('kidSendSong')}</Button>
           {#if (it.status || 'new') !== 'archived'}<Button variant="ghost" size="sm" onclick={() => setStatus(it, 'archived')}>{$t('kidArchive')}</Button>
           {:else}<Button variant="ghost" size="sm" onclick={() => setStatus(it, 'new')}>{$t('kidUnarchive')}</Button>{/if}
           <Button variant="ghost" size="sm" icon="trash" class="danger" onclick={() => setStatus(it, 'deleted')} title={$t('delete')} />
@@ -201,7 +202,7 @@
         {#if songForm?.id === it.id}
           <div class="songForm">
             <input class="field" placeholder={$t('kidSongTitlePh')} bind:value={songForm.title} />
-            <label class="upl"><input type="file" accept=".mp3,.m4a,.wav,audio/*" onchange={e => uploadSong(it, e)} disabled={!!uploading} />🎵 {uploading === it.id ? $t('kidSongUploading') : $t('kidSongUpload')}</label>
+            <label class="upl"><input type="file" accept=".mp3,.m4a,.wav,audio/*" onchange={e => uploadSong(it, e)} disabled={!!uploading} /><span class="emj">🎵</span> {uploading === it.id ? $t('kidSongUploading') : $t('kidSongUpload')}</label>
             <span class="faint small">{$t('kidSongOr')}</span>
             <input class="field" placeholder={$t('kidSongUrlPh')} bind:value={songForm.url} dir="ltr" />
             <Button size="sm" icon="check" onclick={sendSong} disabled={!songForm.url}>{$t('kidSendSongBtn')}</Button>
@@ -225,7 +226,7 @@
   .qrBox { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
   .qr { width: 200px; height: 200px; border-radius: var(--r2); border: 6px solid #fff; background: #fff; }
   .filters { display: flex; gap: 6px; flex-wrap: wrap; }
-  .chip { padding: 5px 12px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 700; background: var(--bg2); border: 1px solid var(--line); color: var(--tx1); }
+  .chip { padding: 5px 12px; border-radius: var(--pill); font-size: var(--fs-xs); font-weight: 700; background: var(--bg2); border: 1px solid var(--line); color: var(--tx1); }
   .chip.on { border-color: var(--accent); color: var(--accent); background: var(--accent-bg); }
   .chip .n { opacity: .7; }
   .empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 40px; color: var(--tx2); text-align: center; font-size: var(--fs-sm); }
@@ -240,7 +241,7 @@
   .st.new { color: var(--warn); } .st.used { color: var(--ok); } .st.archived { color: var(--tx2); }
   .takes { display: flex; flex-direction: column; gap: 6px; }
   .take { display: flex; align-items: center; gap: 8px; }
-  .take .n { width: 22px; height: 22px; border-radius: 50%; background: var(--bg3); display: grid; place-items: center; font-size: 11px; font-weight: 800; flex-shrink: 0; }
+  .take .n { width: 22px; height: 22px; border-radius: 50%; background: var(--bg3); display: grid; place-items: center; font-size: var(--fs-2xs); font-weight: 800; flex-shrink: 0; }
   .take audio { flex: 1; min-width: 0; height: 36px; }
   .tr { padding: 10px 12px; border-inline-start: 3px solid var(--accent); background: var(--bg2); border-radius: var(--r2); font-size: var(--fs-sm); line-height: 1.6; white-space: pre-wrap; }
   .media { display: flex; gap: 12px; flex-wrap: wrap; }

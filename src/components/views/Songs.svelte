@@ -1,14 +1,17 @@
 <script>
   import { song } from '../../lib/song.js';
-  import { songList, songs, openSong, newSong, duplicateSong, deleteSong, saveVersion, restoreVersion, deleteVersion } from '../../lib/songs.js';
+  import { songList, songs, openSong, duplicateSong, deleteSong, restoreVersion, deleteVersion } from '../../lib/songs.js';
   import { syncState, syncFailed, lastSync, pullAll } from '../../lib/sync.js';
-  import { carryToNewSong } from '../../lib/session.js';
-  import { view, homographs, modal } from '../../lib/ui.js';
-  import { t } from '../../lib/i18n.js';
+  import { homographs, modal } from '../../lib/ui.js';
+  import { enterSong, startSong, coverSong, snapVersion } from '../../lib/stage.js';
+  import { autoTitle } from '../../lib/launch.js';
+  import { blocksOf } from '../../lib/strip.js';
+  import { lang, t } from '../../lib/i18n.js';
   import { toast } from '../../lib/toast.js';
   import Icon from '../ui/Icon.svelte';
   import { mediaUrl } from '../../lib/media.js';
   import Button from '../ui/Button.svelte';
+  import Strip from '../stage/Strip.svelte';
 
   let q = $state('');
   let byArtist = $state('');   // '' = all, '-' = no artist, else artist id
@@ -28,12 +31,12 @@
     if (diff < 86400e3) return Math.round(diff / 3600e3) + ' ' + $t('hrAgo'); return d.toLocaleDateString(); };
   const preview = s => (s.sections || []).map(x => (x.text || '').trim()).filter(Boolean).join(' / ').slice(0, 140);
 
-  function open(id) { openSong(id); homographs.set(new Map()); view.set('editor'); }
-  function create() { carryToNewSong(); newSong(); homographs.set(new Map()); view.set('editor'); toast($t('toastNew'), 'success'); }
-  function del(s) { if (!confirm($t('confirmDelete').replace('{t}', s.title || $t('untitled')))) return; deleteSong(s.id); toast($t('toastDeleted')); }
+  /* a song without a name shows its first words */
+  const nameOf = s => s.title || autoTitle(s) || $t('untitled');
+  function open(id) { openSong(id); homographs.set(new Map()); enterSong(); }
+  function del(s) { if (!confirm($t('confirmDelete').replace('{t}', nameOf(s)))) return; deleteSong(s.id); toast($t('toastDeleted')); }
   function dup(id) { duplicateSong(id); toast($t('toastDuplicated'), 'success'); }
-  function snap() { saveVersion() ? toast($t('toastVersionSaved'), 'success') : toast($t('toastEmpty'), 'error'); }
-  function restore(id, ts) { if (restoreVersion(id, ts)) { homographs.set(new Map()); view.set('editor'); toast($t('toastRestoredVersion'), 'success'); } }
+  function restore(id, ts) { if (restoreVersion(id, ts)) { homographs.set(new Map()); enterSong(); toast($t('toastRestoredVersion'), 'success'); } }
   const versionsOf = id => ($songs.find(x => x.id === id)?.versions) || [];
 </script>
 
@@ -54,16 +57,16 @@
 
   <div class="tools">
     <div class="search"><Icon name="search" size={14} /><input placeholder={$t('searchSongs')} bind:value={q} /></div>
-    <Button icon="filePlus" onclick={create}>{$t('newSong')}</Button>
+    <Button icon="filePlus" onclick={startSong}>{$t('newSong')}</Button>
     <Button variant="ghost" icon="grid" onclick={() => modal.set('templates')}>{$t('templates')}</Button>
     <Button variant="ghost" icon="upload" onclick={() => modal.set('import')}>{$t('import')}</Button>
   </div>
 
   {#if artistsInLib.length}
     <div class="afilter">
-      <button class:on={!byArtist} onclick={() => (byArtist = '')}>{$t('arAll')}</button>
-      {#each artistsInLib as a (a.id)}<button class:on={byArtist === a.id} onclick={() => (byArtist = a.id)}>{a.emoji || '🎧'} {a.name}</button>{/each}
-      <button class:on={byArtist === '-'} onclick={() => (byArtist = '-')}>{$t('arNoArtist')}</button>
+      <button class:on={!byArtist} aria-pressed={!byArtist} onclick={() => (byArtist = '')}>{$t('arAll')}</button>
+      {#each artistsInLib as a (a.id)}<button class:on={byArtist === a.id} aria-pressed={byArtist === a.id} onclick={() => (byArtist = a.id)}><span class="emj">{a.emoji || '🎧'}</span> {a.name}</button>{/each}
+      <button class:on={byArtist === '-'} aria-pressed={byArtist === '-'} onclick={() => (byArtist = '-')}>{$t('arNoArtist')}</button>
     </div>
   {/if}
 
@@ -81,18 +84,20 @@
         <button class="main" onclick={() => open(s.id)}>
           {#if s.coverPath}<img class="ic cov" src={mediaUrl(s.coverPath)} alt="" />{:else}<div class="ic"><Icon name="music" size={20} /></div>{/if}
           <div class="info">
-            <div class="name">{s.title || $t('untitled')} {#if cur}<span class="tag">{$t('currentSong')}</span>{/if}{#if s.artist?.name}<span class="atag">{s.artist.emoji || '🎧'} {s.artist.name}</span>{/if}</div>
-            <div class="meta faint">{(s.sections || []).length} {$t('sectionsN')} · {words(s)} {$t('wordsN')} · {$t('edited')} {when(s.updatedAt)}{#if (s.versions || []).length} · {s.versions.length} {$t('versionsN')}{/if}</div>
-            {#if s.coverOf}<div class="meta faint">🎤 {$t('cvCoverOf')} {s.coverOf.title || ''}</div>{/if}
+            <div class="name">{nameOf(s)} {#if cur}<span class="tag">{$t('currentSong')}</span>{/if}{#if s.artist?.name}<span class="atag"><span class="emj">{s.artist.emoji || '🎧'}</span> {s.artist.name}</span>{/if}</div>
+            <div class="meta faint">{$t('sectionsN', { n: (s.sections || []).length })} · {$t('wordsN', { n: words(s) })} · {$t('edited')} {when(s.updatedAt)}{#if (s.versions || []).length} · {$t('versionsN', { n: s.versions.length })}{/if}</div>
+            {#if (s.sections || []).length}<div class="nx strp"><Strip thin blocks={blocksOf(s.sections, $lang)} /></div>{/if}
+            {#if s.coverOf}<div class="meta faint"><span class="emj">🎤</span> {$t('cvCoverOf')} {s.coverOf.title || ''}</div>{/if}
             {#if s.style}<div class="style faint">{s.style.slice(0, 120)}</div>{/if}
             {#if preview(s)}<div class="prev faint" dir="auto">{preview(s)}</div>{/if}
           </div>
         </button>
         <div class="acts">
-          {#if cur}<Button variant="ghost" size="sm" title={$t('saveVersionTitle')} onclick={snap}>📌 {$t('saveVersion')}</Button>{/if}
+          {#if cur}<Button variant="ghost" size="sm" title={$t('saveVersionTitle')} onclick={snapVersion}><span class="emj">📌</span> {$t('saveVersion')}</Button>{/if}
           {#if (s.versions || []).length}
-            <Button variant="ghost" size="sm" onclick={() => (openVersions = openVersions === s.id ? null : s.id)} active={openVersions === s.id}>🕘 {$t('versions')}</Button>
+            <Button variant="ghost" size="sm" onclick={() => (openVersions = openVersions === s.id ? null : s.id)} active={openVersions === s.id}><span class="emj">🕘</span> {$t('versions')}</Button>
           {/if}
+          <span class="nx"><Button size="sm" title={$t('lsCoverTitle')} onclick={() => coverSong(s.id)}>{$t('lsCover')}</Button></span>
           <Button variant="ghost" size="sm" icon="copy" title={$t('duplicate')} onclick={() => dup(s.id)} />
           <Button variant="ghost" size="sm" icon="trash" title={$t('delete')} onclick={() => del(s)} class="danger" />
         </div>
@@ -101,7 +106,7 @@
             {#each versionsOf(s.id) as v (v.ts)}
               <li>
                 <span class="vt">{new Date(v.ts).toLocaleString()}</span>
-                <span class="vn faint">{#if v.auto}<b>{$t('autoVersion')}</b> · {/if}{v.title || $t('untitled')} · {(v.sections || []).length} {$t('sectionsN')}</span>
+                <span class="vn faint">{#if v.auto}<b>{$t('autoVersion')}</b> · {/if}{v.title || $t('untitled')} · {$t('sectionsN', { n: (v.sections || []).length })}</span>
                 <Button size="sm" onclick={() => restore(s.id, v.ts)}>{$t('restore')}</Button>
                 <Button variant="ghost" size="sm" icon="x" onclick={() => deleteVersion(s.id, v.ts)} />
               </li>
@@ -117,7 +122,7 @@
   .page { max-width: 820px; margin: 0 auto; padding: 24px 20px 40px; display: flex; flex-direction: column; gap: 16px; }
   .hd { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   h1 { font-size: var(--fs-xl); }
-  .sync { display: inline-flex; align-items: center; gap: 7px; font-size: var(--fs-xs); color: var(--tx1); padding: 4px 10px; border-radius: 999px; background: var(--bg2); border: 1px solid var(--line); }
+  .sync { display: inline-flex; align-items: center; gap: 7px; font-size: var(--fs-xs); color: var(--tx1); padding: 4px 10px; border-radius: var(--pill); background: var(--bg2); border: 1px solid var(--line); }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--tx2); }
   .sync.ok .dot { background: var(--ok); }
   .sync.syncing .dot { background: var(--warn); animation: pulse 1s infinite; }
@@ -140,7 +145,7 @@
   .meta, .style, .prev { font-size: var(--fs-xs); }
   .style { direction: ltr; text-align: start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .prev { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.45; }
-  .tag { font-size: 10px; font-weight: 700; color: var(--accent); background: var(--accent-bg); padding: 2px 8px; border-radius: 999px; }
+  .tag { font-size: var(--fs-3xs); font-weight: 700; color: var(--accent); background: var(--accent-bg); padding: 2px 8px; border-radius: var(--pill); }
   .acts { display: flex; gap: 4px; align-items: center; margin-inline-start: auto; }
   .versions { list-style: none; width: 100%; display: flex; flex-direction: column; gap: 4px; padding: 8px 0 0; border-top: 1px dashed var(--line); }
   .versions li { display: flex; align-items: center; gap: 10px; font-size: var(--fs-xs); padding: 4px 6px; }
@@ -148,7 +153,7 @@
   .vn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 40px 16px; color: var(--tx2); text-align: center; font-size: var(--fs-sm); line-height: 1.6; }
   .afilter { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 12px; }
-  .afilter button { padding: 4px 11px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 700; color: var(--tx1); background: var(--bg2); border: 1px solid var(--line); }
+  .afilter button { padding: 4px 11px; border-radius: var(--pill); font-size: var(--fs-xs); font-weight: 700; color: var(--tx1); background: var(--bg2); border: 1px solid var(--line); }
   .afilter button.on { color: var(--accent); background: var(--accent-bg); border-color: var(--accent-bd); }
-  .atag { margin-inline-start: 6px; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; color: var(--accent); background: var(--accent-bg); border: 1px solid var(--accent-bd); vertical-align: middle; }
+  .atag { margin-inline-start: 6px; font-size: var(--fs-2xs); font-weight: 700; padding: 1px 8px; border-radius: var(--pill); color: var(--accent); background: var(--accent-bg); border: 1px solid var(--accent-bd); vertical-align: middle; }
 </style>

@@ -1,3 +1,10 @@
+<script module>
+  /* outside the component: closing the window does not throw away what was filled in */
+  let editing = $state(null);     // draft artist being edited, or null
+  let desc = $state('');
+  let aiBusy = $state(false);
+</script>
+
 <script>
   /** 🎧 Artist ("hat") picker + editor at the top of ✨ Create. */
   import { artistList, activeArtist, blankArtist, saveArtist, deleteArtist, useArtist, parseArtist } from '../../lib/artists.js';
@@ -9,10 +16,6 @@
   import { t } from '../../lib/i18n.js';
   import { toast } from '../../lib/toast.js';
   import Button from '../ui/Button.svelte';
-
-  let editing = $state(null);     // draft artist being edited, or null
-  let desc = $state('');
-  let aiBusy = $state(false);
 
   const isNew = $derived(editing && !$artistList.some(a => a.id === editing.id));
   const songEmpty = () => !$song.title && !$song.style.trim() && !$song.sections.some(x => (x.text || '').trim());
@@ -51,6 +54,7 @@
       if (!p.sound && !p.name) throw Object.assign(new Error('empty'), { code: 'api_error' });
       const keep = Object.fromEntries(Object.entries(p).filter(([, v]) => v));
       if (keep.form) keep.form = matchForm(keep.form);
+      if (!editing) return;          // cancelled meanwhile
       // a name the user already typed wins
       if (editing.name.trim()) delete keep.name;
       editing = { ...editing, ...keep };
@@ -63,23 +67,23 @@
 
 <section class="abar" class:on={$activeArtist}>
   <div class="row">
-    <span class="lbl">🎧 {$t('arTitle')}</span>
+    <span class="lbl"><span class="emj">🎧</span> {$t('arTitle')}</span>
     <div class="chips">
-      <button class="chip" class:on={!$activeArtist} onclick={() => pick(null)}>{$t('arNone')}</button>
+      <button class="chip" class:on={!$activeArtist} aria-pressed={!$activeArtist} onclick={() => pick(null)}>{$t('arNone')}</button>
       {#each $artistList as a (a.id)}
-        <button class="chip" class:on={$activeArtist?.id === a.id} onclick={() => pick(a)} title={a.sound}>{a.emoji || '🎧'} {a.name}</button>
+        <button class="chip" class:on={$activeArtist?.id === a.id} aria-pressed={$activeArtist?.id === a.id} onclick={() => pick(a)} title={a.sound}><span class="emj">{a.emoji || '🎧'}</span> {a.name}</button>
       {/each}
       {#if !editing}<button class="chip add" onclick={startNew}>+ {$t('arNew')}</button>{/if}
     </div>
-    {#if $activeArtist && !editing}<button class="linkBtn" onclick={() => startEdit($activeArtist)}>✏️ {$t('arEdit')}</button>{/if}
+    {#if $activeArtist && !editing}<button class="linkBtn" onclick={() => startEdit($activeArtist)}><span class="emj">✏️</span> {$t('arEdit')}</button>{/if}
   </div>
 
   {#if $activeArtist && !editing}
     <div class="sum">
       {#if $activeArtist.sound}<span class="mono" dir="ltr">{$activeArtist.sound}</span>{/if}
-      {#if $activeArtist.voice}<span class="mono dim" dir="ltr">🎙 {$activeArtist.voice}</span>{/if}
-      {#if $activeArtist.tag}<span class="mono dim" dir="ltr">🔊 {$activeArtist.tag}</span>{/if}
-      {#if $activeArtist.notes}<span class="dim" dir="auto">📝 {$activeArtist.notes}</span>{/if}
+      {#if $activeArtist.voice}<span class="mono dim" dir="ltr"><span class="emj">🎙</span> {$activeArtist.voice}</span>{/if}
+      {#if $activeArtist.tag}<span class="mono dim" dir="ltr"><span class="emj">🔊</span> {$activeArtist.tag}</span>{/if}
+      {#if $activeArtist.notes}<span class="dim" dir="auto"><span class="emj">📝</span> {$activeArtist.notes}</span>{/if}
     </div>
   {:else if !$artistList.length && !editing}
     <p class="faint hint">{$t('arIntro')}</p>
@@ -90,7 +94,7 @@
       <div class="aiRow">
         <input class="field" bind:value={desc} placeholder={$t('arDescPh')} dir="auto" />
         <Button size="sm" variant="primary" icon="sparkles" onclick={() => aiFill(false)} disabled={aiBusy || $busy}>{aiBusy ? $t('arAiBusy') : $t('arAi')}</Button>
-        <Button size="sm" variant="ghost" onclick={() => aiFill(true)} disabled={aiBusy || $busy} title={$t('arFromSongTitle')}>🎵 {$t('arFromSong')}</Button>
+        <Button size="sm" variant="ghost" onclick={() => aiFill(true)} disabled={aiBusy || $busy} title={$t('arFromSongTitle')}><span class="emj">🎵</span> {$t('arFromSong')}</Button>
       </div>
 
       <div class="g2">
@@ -129,25 +133,25 @@
   .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .lbl { font-size: var(--fs-sm); font-weight: 800; color: var(--tx0); }
   .chips { display: flex; flex-wrap: wrap; gap: 5px; flex: 1; }
-  .chip { padding: 4px 11px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 700; color: var(--tx1); background: var(--bg1); border: 1px solid var(--line); }
+  .chip { padding: 4px 11px; border-radius: var(--pill); font-size: var(--fs-xs); font-weight: 700; color: var(--tx1); background: var(--bg1); border: 1px solid var(--line); }
   .chip:hover { border-color: var(--line2); color: var(--tx0); }
   .chip.on { color: var(--accent); background: var(--accent-bg); border-color: var(--accent); }
   .chip.add { border-style: dashed; color: var(--accent); }
   .linkBtn { font-size: var(--fs-xs); font-weight: 700; color: var(--accent); white-space: nowrap; }
-  .sum { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--tx1); line-height: 1.45; }
+  .sum { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-2xs); color: var(--tx1); line-height: 1.45; }
   .sum .mono { text-align: left; }
   .dim { color: var(--tx2); }
-  .hint { font-size: 11px; line-height: 1.5; }
+  .hint { font-size: var(--fs-2xs); line-height: 1.5; }
   .ed { display: flex; flex-direction: column; gap: 7px; padding-top: 4px; border-top: 1px solid var(--line); }
   .aiRow { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   .aiRow .field { flex: 1; min-width: 180px; padding: 7px 10px; font-size: var(--fs-xs); }
   .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .g2 .f.em { max-width: 90px; }
   .g2:has(.em) { grid-template-columns: 1fr 90px; }
-  .f { display: flex; flex-direction: column; gap: 3px; font-size: 11px; font-weight: 600; color: var(--tx2); }
+  .f { display: flex; flex-direction: column; gap: 3px; font-size: var(--fs-2xs); font-weight: 600; color: var(--tx2); }
   .f .field { padding: 6px 8px; font-size: var(--fs-xs); }
   .f textarea.field { font-family: var(--font-mono); line-height: 1.5; }
-  .f small { font-size: 10px; color: var(--tx2); font-weight: 500; line-height: 1.4; }
+  .f small { font-size: var(--fs-3xs); color: var(--tx2); font-weight: 500; line-height: 1.4; }
   .btns { display: flex; gap: 6px; flex-wrap: wrap; }
   @media (max-width: 520px) { .g2 { grid-template-columns: 1fr; } }
 </style>

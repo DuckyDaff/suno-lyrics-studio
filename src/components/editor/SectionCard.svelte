@@ -1,8 +1,15 @@
+<script module>
+  /* what was asked for in an empty section, kept while this side of the screen is taken down */
+  const hints = {};
+</script>
+
 <script>
+  import { untrack } from 'svelte';
   import { song, actions } from '../../lib/song.js';
   import { activeSectionId } from '../../lib/ui.js';
   import { sectionColor } from '../../lib/sections.js';
-  import { t } from '../../lib/i18n.js';
+  import { sectionLabel } from '../../lib/strip.js';
+  import { lang, design, t } from '../../lib/i18n.js';
   import Button from '../ui/Button.svelte';
   import WordTools from './WordTools.svelte';
   import NikudKeyboard from './NikudKeyboard.svelte';
@@ -38,12 +45,15 @@
     const wordHasNikud = NIKUD_RE.test(v.slice(a, b));
     if (wordHasNikud || $kbdFor === sec.id || e.altKey) { popText = v; pop = hit; } else pop = null;
   }
+  /* the tools of the section above close when this one is entered, and the text may move from under the mouse: the click then lands beside it */
+  const late = e => { if (e.target !== ta && document.activeElement === ta) onTaClick(e); };
   function onDocDown(e) { if (pop && popNode && !popNode.contains(e.target) && e.target !== ta) pop = null; }
   $effect(() => { document.addEventListener('mousedown', onDocDown); return () => document.removeEventListener('mousedown', onDocDown); });
   const focus = node => { node.focus(); node.select(); };
 
   const color = $derived(sectionColor(sec.name));
   const active = $derived($activeSectionId === sec.id);
+  const label = $derived(sectionLabel(sec.name, $lang));
   const lines = $derived((sec.text || '').split('\n').filter(l => l.trim()).length);
   /* words swapped by "fresh words": shown while the text is still the one they were marked on */
   const marks = $derived($synMarks[sec.id]?.text === sec.text ? markRuns(sec.text, $synMarks[sec.id].ranges) : null);
@@ -51,7 +61,8 @@
   /* an empty sung section offers "write it": Claude writes it to fit the song and its Style */
   const empty = $derived(!(sec.text || '').trim());
   const instrumental = $derived(/instrumental|no vocals/i.test(sec.name));
-  let hint = $state('');
+  let hint = $state(untrack(() => hints[sec.id]) || '');
+  $effect(() => { hints[sec.id] = hint; });
   async function writeIt() { if (await runSection(sec, 'write', { hint })) hint = ''; }
 
   /* Claude is working on this section: the new text shows here as a draft, the song keeps the words until it is done */
@@ -87,6 +98,15 @@
     ta.style.height = ta.scrollHeight + 'px';
   }
   $effect(() => { view; resize(); });
+  /* the same words take other lines when the box gets another width, and when the font arrives */
+  $effect(() => {
+    if (!ta) return;
+    let w = ta.clientWidth, off = false;
+    const ro = new ResizeObserver(() => { if (ta && ta.clientWidth !== w) { w = ta.clientWidth; resize(); } });
+    ro.observe(ta);
+    document.fonts?.ready.then(() => { if (!off) resize(); });
+    return () => { off = true; ro.disconnect(); };
+  });
 </script>
 
 <article class="card" class:active class:running={run} style="--c:{color}">
@@ -96,12 +116,13 @@
              onblur={e => { actions.setName(sec.id, e.target.value.trim() || sec.name); editingName = false; }}
              onkeydown={e => { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') editingName = false; }} />
     {:else}
+      {#if label !== sec.name}<b class="nm nx">{label}</b>{/if}
       <button class="badge mono" onclick={() => (editingName = true)} title={sec.name}>[{sec.name}]</button>
     {/if}
     <span class="meta">{lines} {$t('lines')} · {(sec.text || '').length} {$t('chars')}</span>
     {#if (!empty || arranging) && !run}
       <button class="arr" onclick={arrangeIt} disabled={arranging || $busy || !!$sectionRun || !!$passBusy} title={$t('arrTitle')}>
-        {#if arranging}<span class="spin"></span> {$t('arrBusy')}{:else}🧩 {$t('arrRun')}{/if}
+        {#if arranging}<span class="spin"></span> {$t('arrBusy')}{:else}<span class="emj">🧩</span> {$t('arrRun')}{/if}
       </button>
     {/if}
     <div class="acts">
@@ -116,12 +137,14 @@
 
   <div class="tawrap">
     {#if marks && !run}<div class="hl" dir={sec.dir} aria-hidden="true">{#each marks as r}{#if r.hit}<mark>{r.s}</mark>{:else}{r.s}{/if}{/each}</div>{/if}
-    <textarea bind:this={ta} data-sec={sec.id} rows="3" dir={sec.dir} value={view} readonly={!!run}
-              placeholder={$t('lyricsPlaceholder')}
+    <textarea bind:this={ta} data-sec={sec.id} aria-label={label} rows={$design === 'new' ? 1 : 3} dir={sec.dir} value={view} readonly={!!run}
+              placeholder={$t($design === 'new' && instrumental ? 'spMusic' : 'lyricsPlaceholder')}
               oninput={onInput}
               onclick={onTaClick}
+              onmousedown={() => document.addEventListener('click', late, { once: true, capture: true })}
               onkeydown={e => { if (pop && (e.key === 'Escape' || e.key.length === 1 || e.key === 'Backspace')) pop = null; }}
               onfocus={() => activeSectionId.set(sec.id)}></textarea>
+    {#if pop}<div bind:this={popNode}><NikudPop {ta} hit={pop} onwrite={() => (popWrites = true)} onclose={() => (pop = null)} /></div>{/if}
   </div>
   {#if run}
     <div class="write">
@@ -130,12 +153,11 @@
     </div>
   {:else if empty && !instrumental}
     <div class="write">
-      <button class="wbtn" onclick={writeIt} disabled={$busy || !!$sectionRun || !!$passBusy} title={$t('secWriteTitle')}>✨ {$t('secWrite')}</button>
-      <input class="hint" dir="auto" bind:value={hint} placeholder={$t('secWriteHint')}
+      <button class="wbtn" onclick={writeIt} disabled={$busy || !!$sectionRun || !!$passBusy} title={$t('secWriteTitle')}><span class="emj">✨</span> {$t('secWrite')}</button>
+      <input class="hint" dir={hint ? 'auto' : undefined} aria-label={$t('secWriteHint')} bind:value={hint} placeholder={$t('secWriteHint')}
              onkeydown={e => { if (e.key === 'Enter') writeIt(); }} />
     </div>
   {/if}
-  {#if pop}<div bind:this={popNode}><NikudPop {ta} hit={pop} onwrite={() => (popWrites = true)} onclose={() => (pop = null)} /></div>{/if}
 
   {#if !run}<HomographBar {sec} />{/if}
   {#if active}<WordTools {sec} />{/if}
@@ -154,26 +176,26 @@
   .badge {
     font-size: var(--fs-xs); font-weight: 700; letter-spacing: .04em; color: var(--c);
     background: color-mix(in srgb, var(--c) 12%, transparent); border: 1px solid color-mix(in srgb, var(--c) 30%, transparent);
-    padding: 3px 9px; border-radius: 999px; direction: ltr;
+    padding: 3px 9px; border-radius: var(--pill); direction: ltr;
   }
-  .name { font-size: var(--fs-xs); font-weight: 700; background: var(--bg2); border: 1px solid var(--accent); border-radius: 999px; padding: 3px 9px; width: 140px; direction: ltr; }
-  .meta { font-size: 11px; color: var(--tx2); flex: 1; }
+  .name { font-size: var(--fs-xs); font-weight: 700; background: var(--bg2); border: 1px solid var(--accent); border-radius: var(--pill); padding: 3px 9px; width: 140px; direction: ltr; }
+  .meta { font-size: var(--fs-2xs); color: var(--tx2); flex: 1; }
   .acts { display: flex; gap: 0; opacity: .55; transition: opacity .12s; }
   .card:hover .acts, .card.active .acts { opacity: 1; }
-  .dir { font-size: 10px; font-weight: 700; }
+  .dir { font-size: var(--fs-3xs); font-weight: 700; }
   .tawrap { position: relative; }
-  .arr { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; color: var(--accent); background: var(--accent-bg); border: 1px solid var(--accent-bd); }
+  .arr { display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0; padding: 3px 10px; border-radius: var(--pill); font-size: var(--fs-2xs); font-weight: 800; color: var(--accent); background: var(--accent-bg); border: 1px solid var(--accent-bd); }
   .arr:hover:not(:disabled) { border-color: var(--accent); }
   .arr:disabled { opacity: .6; }
   .write { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
-  .wbtn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 800; color: var(--accent); background: var(--accent-bg); border: 1px solid var(--accent-bd); }
+  .wbtn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: var(--pill); font-size: var(--fs-xs); font-weight: 800; color: var(--accent); background: var(--accent-bg); border: 1px solid var(--accent-bd); }
   .wbtn:hover:not(:disabled) { border-color: var(--accent); }
   .wbtn:disabled { opacity: .6; }
   .wbtn.stop { color: var(--err); background: transparent; border-color: color-mix(in srgb, var(--err) 45%, transparent); }
   .prog { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-xs); font-weight: 700; color: var(--accent); }
   .card.running { border-color: var(--accent-bd); border-inline-start-color: var(--c); }
   .card.running textarea { color: var(--tx1); }
-  .hint { flex: 1; min-width: 160px; font-size: var(--fs-xs); padding: 6px 10px; border-radius: 999px; background: var(--bg2); border: 1px solid var(--line2); color: var(--tx0); outline: none; }
+  .hint { flex: 1; min-width: 160px; font-size: var(--fs-xs); padding: 6px 10px; border-radius: var(--pill); background: var(--bg2); border: 1px solid var(--line2); color: var(--tx0); outline: none; }
   .hint:focus { border-color: var(--accent); }
   .spin { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--accent); border-top-color: transparent; animation: spin .8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }

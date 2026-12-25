@@ -39,7 +39,7 @@
   .lbl { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-xs); font-weight: 700; color: var(--tx2); letter-spacing: .04em; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chip {
-    padding: 6px 12px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 700;
+    padding: 6px 12px; border-radius: var(--pill); font-size: var(--fs-xs); font-weight: 700;
     border: 1px dashed color-mix(in srgb, var(--c, var(--tx2)) 45%, transparent); color: var(--c, var(--tx1));
     background: transparent; direction: ltr;
   }

@@ -121,7 +121,7 @@
   .pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg0); }
   .ph { height: 42px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-bottom: 1px solid var(--line); background: var(--bg1); }
   .pt { flex: 1; font-size: var(--fs-sm); font-weight: 800; color: var(--tx0); }
-  .pm { font-size: 10px; color: var(--tx2); }
+  .pm { font-size: var(--fs-3xs); color: var(--tx2); }
   .pb { flex: 1; min-height: 0; overflow-y: auto; }
   .shell.fold .paneW :global(.tabs) { height: 42px; padding-top: 0; align-items: flex-end; background: var(--bg1); }
 

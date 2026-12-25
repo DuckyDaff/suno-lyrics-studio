@@ -41,7 +41,7 @@
 </script>
 
 <section class="card">
-  <h3>🖼️ {$t('comfyTitle')}</h3>
+  <h3><span class="emj">🖼️</span> {$t('comfyTitle')}</h3>
   <p class="faint">{$t('comfyWhy')}</p>
 
   <div class="row">
@@ -62,7 +62,7 @@
 
   <h4>{$t('comfyEngine')}</h4>
   <div class="seg">
-    {#each ENGINES as e}<button class:active={eng === e.id} onclick={() => setSetting('comfyEngine', e.id)}>{e.label}</button>{/each}
+    {#each ENGINES as e}<button class:active={eng === e.id} aria-pressed={eng === e.id} onclick={() => setSetting('comfyEngine', e.id)}>{e.label}</button>{/each}
   </div>
 
   {#if eng === 'sdxl'}
@@ -95,7 +95,7 @@
     </div>
   {:else}
     <p class="faint small">{$t('comfyCustomHint')}</p>
-    <label class="upl"><input type="file" accept=".json,application/json" onchange={loadWorkflow} />📄 {custom?.name ? custom.name : $t('comfyCustomLoad')}</label>
+    <label class="upl"><input type="file" accept=".json,application/json" onchange={loadWorkflow} /><span class="emj">📄</span> {custom?.name ? custom.name : $t('comfyCustomLoad')}</label>
     {#if det}
       <div class="det">
         <label class="lbl">{$t('comfyPosNode')} <select class="field" dir="ltr" value={custom.pos} onchange={e => setSetting('comfyCustom', { ...custom, pos: e.target.value })}>{#each det.options as o}<option value={o.id}>{o.label} — {o.preview}</option>{/each}</select></label>

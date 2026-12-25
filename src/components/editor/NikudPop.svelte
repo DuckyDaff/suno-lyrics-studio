@@ -15,6 +15,10 @@
     return { top: ta.offsetTop + c.top + c.height + 4, left: ta.offsetLeft + c.left };
   });
 
+  /* near the bottom of the screen: bring all of it into view */
+  let box = $state(null);
+  $effect(() => { pos; box?.scrollIntoView({ block: 'nearest' }); });
+
   const base = $derived({ dagesh: hit.dagesh, shin: hit.shin, sin: hit.sin, other: hit.other });
   const glyph = m => hit.letter + m;
   const nm = v => ($lang === 'he' ? v.name : v.en);
@@ -34,9 +38,9 @@
   const isOn = v => v.special === 'shuruk' ? (hit.dagesh && !hit.vowel) : v.special === 'holam' ? (hit.vowel === 'ֹ') : (hit.vowel === v.ch && !(isVav(hit.letter) && hit.dagesh && !v.ch));
 </script>
 
-<div class="pop" style="top:{pos.top}px; left:{Math.max(4, Math.min(pos.left - 120, (ta?.clientWidth || 400) - 300))}px"
+<div class="pop" bind:this={box} style="top:{pos.top}px; left:{Math.max(4, Math.min(pos.left - 120, (ta?.clientWidth || 400) - 300))}px"
      role="dialog" tabindex="-1" onmousedown={e => e.preventDefault()} onkeydown={e => { if (e.key === 'Escape') onclose(); }}>
-  <div class="hd"><span class="big">{glyph(hit.marks)}</span><span class="lbl">{$t('nikudPopTitle')}</span><button class="x" onclick={onclose}>✕</button></div>
+  <div class="hd"><span class="big">{glyph(hit.marks)}</span><span class="lbl">{$t('nikudPopTitle')}</span><button class="x" onclick={onclose} title={$t('clear')} aria-label={$t('clear')}>✕</button></div>
   <div class="row">
     {#each vowels as v}
       <button class="k" class:on={isOn(v)} title={nm(v)} onclick={() => pick(v)}>
@@ -75,7 +79,7 @@
   }
   .hd { display: flex; align-items: center; gap: 8px; }
   .big { font-size: 26px; line-height: 1.1; font-family: 'David Libre', 'Frank Ruehl CLM', 'Noto Serif Hebrew', serif; color: var(--accent); min-width: 28px; text-align: center; }
-  .lbl { flex: 1; font-size: 11px; color: var(--tx2); }
+  .lbl { flex: 1; font-size: var(--fs-2xs); color: var(--tx2); }
   .x { color: var(--tx2); padding: 2px 6px; }
   .row { display: flex; flex-wrap: wrap; gap: 3px; }
   .k {

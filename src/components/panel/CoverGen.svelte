@@ -52,12 +52,12 @@
 
 <div class="gen">
   <div class="hd">
-    <span class="lbl">🖼️ {$t('coverGenTitle')} <span class="eng mono">{engLabel}</span></span>
+    <span class="lbl"><span class="emj">🖼️</span> {$t('coverGenTitle')} <span class="eng mono">{engLabel}</span></span>
     <button class="link" onclick={() => view.set('settings')}>{$t('coverGenSettings')}</button>
   </div>
   <div class="row">
     <select class="field" bind:value={variant}>{#each VARIANTS as [k, lbl]}{#if cover[k]}<option value={k}>{$t(lbl)}</option>{/if}{/each}</select>
-    <Button variant={busy ? 'danger' : 'primary'} size="sm" onclick={() => run()} disabled={!cover.main}>{busy ? '⏹ ' + $t('coverGenStop') : '▶ ' + $t('coverGenRun')}</Button>
+    <Button variant={busy ? 'danger' : 'primary'} size="sm" onclick={() => run()} disabled={!cover.main}><span class="emj">{busy ? '⏹' : '▶'}</span> {$t(busy ? 'coverGenStop' : 'coverGenRun')}</Button>
   </div>
   {#if busy && status}
     <div class="st"><span class="spin"></span> {status.state === 'queued' && status.queue ? $t('coverGenQueued', { n: status.queue }) : $t('coverGenRunning')} · {status.elapsed}s</div>
@@ -67,7 +67,7 @@
     <img class="img" src={result.url} alt="" />
     <div class="acts">
       <Button variant="primary" size="sm" icon="check" onclick={save} disabled={saving}>{saving ? $t('coverSaving') : $t('coverUse')}</Button>
-      <Button size="sm" onclick={() => downloadBlob(result.blob, fname())}>⬇ {$t('coverDownload')}</Button>
+      <Button size="sm" onclick={() => downloadBlob(result.blob, fname())}><span class="emj">⬇</span> {$t('coverDownload')}</Button>
       <Button variant="ghost" size="sm" icon="undo" onclick={() => run()} disabled={busy}>{$t('coverAgain')}</Button>
       <span class="faint mono small">seed {result.seed}</span>
     </div>
@@ -80,7 +80,7 @@
   .gen { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: var(--r2); border: 1px dashed var(--accent-bd); background: var(--bg1); }
   .hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .lbl { font-size: var(--fs-xs); font-weight: 700; color: var(--tx1); display: inline-flex; gap: 6px; align-items: center; }
-  .eng { font-size: 10px; padding: 1px 7px; border-radius: 999px; background: var(--bg3); color: var(--tx1); }
+  .eng { font-size: var(--fs-3xs); padding: 1px 7px; border-radius: var(--pill); background: var(--bg3); color: var(--tx1); }
   .link { font-size: var(--fs-xs); color: var(--accent); text-decoration: underline; }
   .row { display: flex; gap: 8px; align-items: center; }
   .field { flex: 1; padding: 6px 10px; border-radius: var(--r2); background: var(--bg2); border: 1px solid var(--line); color: var(--tx0); font-size: var(--fs-sm); }

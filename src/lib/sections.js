@@ -11,7 +11,8 @@ const COLOR_RULES = [
   [/^verse|^rap verse/i, 'var(--c-verse)'],
   [/hook/i,              'var(--c-hook)'],
   [/^bridge/i,           'var(--c-bridge)'],
-  [/^(break|breakdown|drop|interlude|instrumental|solo|build)/i, 'var(--c-break)'],
+  [/^build/i,            'var(--c-build)'],
+  [/^(break|breakdown|drop|interlude|instrumental|solo)/i, 'var(--c-break)'],
   [/^(outro|coda|end)/i, 'var(--c-outro)'],
 ];
 

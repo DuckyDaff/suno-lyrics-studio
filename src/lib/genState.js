@@ -47,8 +47,8 @@ store.update(s => settled(upgrade(s)));
 const now = s => ({ ...s, touched: Date.now() });
 export const genState = { subscribe: store.subscribe, set: s => store.set(now(s)), update: f => store.update(s => now(f(s))) };
 
-/** back to an empty Create form (the song itself, its lyrics and Style, are not touched) */
-export function resetGen() { genState.update(s => ({ ...genDefaults(), songId: s.songId })); }
+/** back to an empty Create form (the song itself, its lyrics and Style, are not touched). The result can still be brought back (↩) */
+export function resetGen() { genState.update(s => ({ ...genDefaults(), songId: s.songId, prev: (s.output || '').trim() ? resultOf(s) : s.prev })); }
 
 export function setGen(patch) { genState.update(s => ({ ...s, ...patch })); }
 

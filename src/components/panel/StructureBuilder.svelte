@@ -4,7 +4,9 @@
   import { genState as g, setGen } from '../../lib/genState.js';
   import { song, actions } from '../../lib/song.js';
   import { keepVersion } from '../../lib/songs.js';
-  import { t } from '../../lib/i18n.js';
+  import { design, lang, t } from '../../lib/i18n.js';
+  import { sectionColor } from '../../lib/sections.js';
+  import { sectionLabel } from '../../lib/strip.js';
   import { toast } from '../../lib/toast.js';
   import { STRUCTURE_PRESETS, TIME_SIGS, SECTION_NAMES, estimateSeconds } from '../../lib/data/structures.js';
   import { QUICK, linesFor, tagName } from '../../lib/structure.js';
@@ -61,12 +63,14 @@
     toast($t('stToEditorDone', { n: rows.length }), 'success');
   }
 
+  /* the new design: the colours and names of the song's own strip */
+  const colorOf = r => ($design === 'new' ? sectionColor(r.name) : COLORS[r.kind] || COLORS.lyrics);
   const COLORS = { lyrics: 'var(--accent)', rap: 'var(--warn)', backing: '#a78bfa', instrumental: 'var(--tx2)' };
 </script>
 
 <div class="st" class:on={$g.musicOn}>
   <div class="hd">
-    <label class="chk big"><input type="checkbox" bind:checked={$g.musicOn} /> 🧱 {$t('stTitle')}</label>
+    <label class="chk big"><input type="checkbox" bind:checked={$g.musicOn} /> <span class="emj">🧱</span> {$t('stTitle')}</label>
     {#if rows.length}
       <span class="tot mono">{totalBars} {$t('aiBars')} · {totalLines} {$t('stLines')}{#if seconds} · {$t('aiApprox')}{fmt(seconds)}{/if}</span>
     {/if}
@@ -75,9 +79,9 @@
   {#if rows.length}
     <div class="tl" title={$t('stTimelineTitle')}>
       {#each rows as r, i}
-        <button class="blk {r.kind}" class:sel={sel === i} style="flex: {Math.max(1, parseInt(r.bars, 10) || 1)}; --c: {COLORS[r.kind] || COLORS.lyrics}"
+        <button class="blk {r.kind}" class:sel={sel === i} style="flex: {Math.max(1, parseInt(r.bars, 10) || 1)}; --c: {colorOf(r)}"
                 onclick={() => (sel = sel === i ? -1 : i)} title="{r.name} · {r.bars} {$t('aiBars')}">
-          <span class="bn">{r.name}</span><span class="bb mono">{r.bars}</span>
+          <span class="bn">{$design === 'new' ? sectionLabel(r.name, $lang) : r.name}</span><span class="bb mono">{r.bars}</span>
         </button>
       {/each}
     </div>
@@ -98,7 +102,7 @@
         <option value="sections">{$t('aiFromSections')}</option>
         {#each STRUCTURE_PRESETS as pr}<option value={pr.id}>{pr.label} · {pr.sig}</option>{/each}
       </select>
-      <button class="lnk" onclick={toEditor} disabled={!rows.length} title={$t('stToEditorTitle')}>📥 {$t('stToEditor')}</button>
+      <button class="lnk" onclick={toEditor} disabled={!rows.length} title={$t('stToEditorTitle')}><span class="emj">📥</span> {$t('stToEditor')}</button>
       {#if rows.length}<button class="lnk dim" onclick={() => { setRows([]); sel = -1; }}>{$t('clear')}</button>{/if}
     </div>
 
@@ -109,25 +113,25 @@
 
     {#each rows as r, i}
       <div class="r" class:sel={sel === i}>
-        <span class="dot" style="--c: {COLORS[r.kind] || COLORS.lyrics}"></span>
-        <input class="field name" list="st-names" value={r.name} oninput={e => setRow(i, { name: e.target.value })} onfocus={() => (sel = i)} />
+        <span class="dot" style="--c: {colorOf(r)}"></span>
+        <input class="field name" aria-label={$t('stRowName', { n: i + 1 })} list="st-names" value={r.name} oninput={e => setRow(i, { name: e.target.value })} onfocus={() => (sel = i)} />
         <span class="bars">
           <button class="sb" onclick={() => step(i, -4)} title="-4">−</button>
-          <input class="field n mono" inputmode="numeric" value={r.bars} oninput={e => setRow(i, { bars: e.target.value.replace(/\D/g, '') })} />
+          <input class="field n mono" inputmode="numeric" aria-label={r.name + ': ' + $t('stRowBars')} value={r.bars} oninput={e => setRow(i, { bars: e.target.value.replace(/\D/g, '') })} />
           <button class="sb" onclick={() => step(i, 4)} title="+4">+</button>
         </span>
-        <select class="field kind" value={r.kind} onchange={e => setRow(i, { kind: e.target.value })}>
+        <select class="field kind" aria-label={r.name + ': ' + $t('stRowKind')} value={r.kind} onchange={e => setRow(i, { kind: e.target.value })}>
           <option value="lyrics">{$t('aiKindLyrics')}</option><option value="rap">{$t('stKindRap')}</option>
           <option value="backing">{$t('aiKindBacking')}</option><option value="instrumental">{$t('aiKindInstr')}</option>
         </select>
         <span class="ln mono" title={$t('stLinesTitle')}>{r.kind === 'instrumental' ? '♪' : '≈' + linesFor(r, music.sig, music.linesPerBar)}</span>
         <span class="acts">
-          <button class="ib" onclick={() => move(i, -1)} disabled={i === 0} title="↑"><Icon name="arrowUp" size={12} /></button>
-          <button class="ib" onclick={() => move(i, 1)} disabled={i === rows.length - 1} title="↓"><Icon name="arrowDown" size={12} /></button>
+          <button class="ib" onclick={() => move(i, -1)} disabled={i === 0} title={$t('moveUp')} aria-label={$t('moveUp')}><Icon name="arrowUp" size={12} /></button>
+          <button class="ib" onclick={() => move(i, 1)} disabled={i === rows.length - 1} title={$t('moveDown')} aria-label={$t('moveDown')}><Icon name="arrowDown" size={12} /></button>
           <button class="ib" onclick={() => dup(i)} title={$t('duplicate')}><Icon name="copy" size={12} /></button>
           <button class="ib del" onclick={() => del(i)} title={$t('delete')}><Icon name="x" size={12} /></button>
         </span>
-        <input class="field note" dir="ltr" value={r.note || ''} oninput={e => setRow(i, { note: e.target.value })} placeholder={$t('stNotePh')} />
+        <input class="field note" aria-label={r.name + ': ' + $t('stNotePh')} dir="ltr" value={r.note || ''} oninput={e => setRow(i, { note: e.target.value })} placeholder={$t('stNotePh')} />
         <code class="tag" dir="ltr">[{tagName(r)}]</code>
       </div>
     {/each}
@@ -141,8 +145,8 @@
   .hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
   .chk { display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); font-weight: 800; color: var(--tx0); cursor: pointer; }
   .chk input { accent-color: var(--accent); }
-  .tot { font-size: 10px; color: var(--tx1); }
-  .hint { font-size: 11px; line-height: 1.45; }
+  .tot { font-size: var(--fs-3xs); color: var(--tx1); }
+  .hint { font-size: var(--fs-2xs); line-height: 1.45; }
   .tl { display: flex; gap: 2px; height: 34px; direction: ltr; border-radius: var(--r1); overflow: hidden; }
   .blk { min-width: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 0 2px;
          background: color-mix(in srgb, var(--c) 22%, var(--bg1)); border-bottom: 3px solid var(--c); color: var(--tx0); overflow: hidden; }
@@ -151,16 +155,16 @@
   .bn { font-size: 9.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .bb { font-size: 9px; color: var(--tx1); }
   .g3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; }
-  .f { display: flex; flex-direction: column; gap: 3px; font-size: 11px; font-weight: 600; color: var(--tx2); }
-  .f .field, .preset { padding: 6px 7px; font-size: 11px; min-width: 0; }
+  .f { display: flex; flex-direction: column; gap: 3px; font-size: var(--fs-2xs); font-weight: 600; color: var(--tx2); }
+  .f .field, .preset { padding: 6px 7px; font-size: var(--fs-2xs); min-width: 0; }
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .preset { flex: 1; min-width: 150px; }
   .lnk { font-size: var(--fs-xs); font-weight: 700; color: var(--accent); white-space: nowrap; }
   .lnk.dim { color: var(--tx2); }
   .lnk:disabled { opacity: .4; }
   .quick { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-  .ql { font-size: 11px; font-weight: 700; color: var(--tx2); }
-  .qb { padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 700; color: var(--tx1); background: var(--bg1); border: 1px solid var(--line); direction: ltr; }
+  .ql { font-size: var(--fs-2xs); font-weight: 700; color: var(--tx2); }
+  .qb { padding: 2px 8px; border-radius: var(--pill); font-size: 10.5px; font-weight: 700; color: var(--tx1); background: var(--bg1); border: 1px solid var(--line); direction: ltr; }
   .qb:hover { border-color: var(--accent-bd); color: var(--accent); }
   .qb.instrumental { border-style: dashed; }
   .r { display: grid; grid-template-columns: 10px minmax(70px, 1fr) 92px 96px 30px auto; grid-template-areas: "d n b k l a" ". note note note note note" ". tag tag tag tag tag";
@@ -170,11 +174,11 @@
   .name { grid-area: n; direction: ltr; }
   .bars { grid-area: b; display: flex; align-items: center; gap: 2px; }
   .kind { grid-area: k; }
-  .ln { grid-area: l; font-size: 10px; color: var(--tx2); text-align: center; }
+  .ln { grid-area: l; font-size: var(--fs-3xs); color: var(--tx2); text-align: center; }
   .acts { grid-area: a; display: flex; }
   .note { grid-area: note; }
-  .tag { grid-area: tag; font-size: 10px; color: var(--tx2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
-  .r .field { padding: 5px 6px; font-size: 11px; min-width: 0; }
+  .tag { grid-area: tag; font-size: var(--fs-3xs); color: var(--tx2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+  .r .field { padding: 5px 6px; font-size: var(--fs-2xs); min-width: 0; }
   .n { width: 38px; text-align: center; }
   .sb { width: 22px; height: 24px; border-radius: var(--r1); background: var(--bg1); border: 1px solid var(--line); font-weight: 800; color: var(--tx1); }
   .sb:hover { color: var(--accent); border-color: var(--accent-bd); }

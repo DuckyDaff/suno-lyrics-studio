@@ -44,7 +44,7 @@
   .k:hover .n { color: var(--accent); }
   .del { color: var(--err); }
   .del:hover { border-color: var(--err); color: var(--err); }
-  .hint { margin-inline-start: auto; font-size: 10px; color: var(--tx2); }
+  .hint { margin-inline-start: auto; font-size: var(--fs-3xs); color: var(--tx2); }
   .close { color: var(--tx2); padding: 2px 6px; }
   .close:hover { color: var(--tx0); }
   @media (max-width: 768px) { .k { min-width: 44px; } .hint { display: none; } }

@@ -4,6 +4,7 @@
   import { song } from '../../lib/song.js';
   import { pending, pendingAsk, insertPending, dismissPending } from '../../lib/pending.js';
   import { toast } from '../../lib/toast.js';
+  import { dialog, outside } from '../../lib/dialog.js';
   import Button from '../ui/Button.svelte';
 
   const p = $derived($pending);
@@ -29,15 +30,11 @@
   }
   /* the result is gone (writing failed, another song): there is nothing left to choose */
   $effect(() => { if ($pendingAsk && !p) close(); });
-  let box = $state(null);
-  $effect(() => { if ($pendingAsk) box?.querySelector('button')?.focus(); });
 </script>
 
-<svelte:window onkeydown={e => { if ($pendingAsk && e.key === 'Escape') close(); }} />
-
 {#if $pendingAsk && p}
-  <div class="overlay" role="presentation" onclick={e => { if (e.target === e.currentTarget) close(); }}>
-    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="pdT" bind:this={box}>
+  <div class="overlay" role="presentation" use:outside={close}>
+    <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="pdT" tabindex="-1" use:dialog={{ close, first: true }}>
       <h2 id="pdT">{$t(p.writing ? 'pdWritingTitle' : p.kind === 'cover' ? 'pdTitleCover' : 'pdTitle')}</h2>
       {#if !p.writing}
         <div class="opt new"><span class="k">{$t('pdNew')}</span><span class="l" dir="auto">{newLine}</span></div>

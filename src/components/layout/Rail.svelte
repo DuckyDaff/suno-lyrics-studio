@@ -50,7 +50,7 @@
   .item {
     width: 52px; height: 52px; border-radius: var(--r2);
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-    color: var(--tx2); font-size: 10px; font-weight: 600;
+    color: var(--tx2); font-size: var(--fs-3xs); font-weight: 600;
   }
   .item:hover { background: var(--bg3); color: var(--tx0); }
   .item.active { background: var(--accent-bg); color: var(--accent); }

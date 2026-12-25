@@ -1,6 +1,7 @@
 /* ─── MeloDraft v2 design tokens ─── */
 :root {
   --font-ui: 'Heebo', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-song: var(--font-ui);
   --font-mono: 'JetBrains Mono', 'Consolas', 'Courier New', monospace;
 
   /* surfaces (dark-first) */
@@ -39,13 +40,14 @@
   --c-hook:    #f5c542;
   --c-bridge:  #ffb547;
   --c-break:   #a78bfa;
+  --c-build:   #a78bfa;
   --c-outro:   #b66dff;
   --c-default: #9aa0b4;
 
   /* radii / spacing / type */
-  --r1: 6px;  --r2: 10px; --r3: 14px; --r4: 20px;
+  --r1: 6px;  --r2: 10px; --r3: 14px; --r4: 20px; --pill: 999px;
   --s1: 4px;  --s2: 8px;  --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
-  --fs-xs: 12px; --fs-sm: 13px; --fs-md: 15px; --fs-lg: 18px; --fs-xl: 24px;
+  --fs-3xs: 10px; --fs-2xs: 11px; --fs-xs: 12px; --fs-sm: 13px; --fs-md: 15px; --fs-lg: 18px; --fs-xl: 24px;
 
   /* layout */
   --rail-w: 60px;
@@ -72,4 +74,42 @@
   --accent-bg: rgba(8,145,178,0.10);
   --accent-bd: rgba(8,145,178,0.35);
   --on-accent: #ffffff;
+}
+
+/* ─── the new design: colour belongs to the song; buttons are ink on paper, and one orange that says Suno ─── */
+[data-design="new"] {
+  --font-song: 'Noto Serif Hebrew', 'Times New Roman', serif;
+
+  --bg0: #1b2226;  --bg1: #242d32;  --bg2: #2e393f;  --bg3: #3a474e;  --bg4: #47565e;
+  --line: #35424a; --line2: #4a5962;
+  --shadow: 0 10px 34px rgba(0,0,0,.42);
+  --tx0: #f1f4f2;  --tx1: #bcc8ca;  --tx2: #9aaaae;
+
+  --accent: #f1f4f2;  --accent-2: #d5dcd9;  --on-accent: #1b2226;
+  --accent-bg: rgba(241,244,242,.12);  --accent-bd: rgba(241,244,242,.4);
+
+  --ok: #5fc7b0;  --warn: #f2c063;  --err: #ff8073;  --suno: #ff8a3d;  --on-suno: #241003;  --on-part: #182024;  --dot-on: #a86400;
+
+  --c-intro: #a9b8b4;  --c-outro: #a9b8b4;  --c-default: #a9b8b4;
+  --c-verse: #74aef0;  --c-pre: #5fc7b0;  --c-build: #5fc7b0;
+  --c-chorus: #f47fb0; --c-hook: #f47fb0; --c-bridge: #e8bf4e; --c-break: #b8a2ee;
+
+  --r1: 4px; --r2: 5px; --r3: 5px; --r4: 6px; --pill: 5px;
+  --fs-3xs: 13px; --fs-2xs: 13px; --fs-xs: 13px; --fs-sm: 15px; --fs-md: 15px; --fs-lg: 19px; --fs-xl: 23px;
+  --export-h: 0px; --tabs-h: 62px;
+}
+[data-design="new"][data-theme="light"] {
+  --bg0: #f7f9f8;  --bg1: #e3e9e7;  --bg2: #d3dbd9;  --bg3: #c0cbc9;  --bg4: #aebbb8;
+  --line: #c7d1cf; --line2: #a9b6b3;
+  --shadow: 0 10px 34px rgba(24,32,36,.2);
+  --tx0: #182024;  --tx1: #3a484e;  --tx2: #50606a;
+
+  --accent: #182024;  --accent-2: #3a484e;  --on-accent: #f7f9f8;
+  --accent-bg: rgba(24,32,36,.1);  --accent-bd: rgba(24,32,36,.45);
+
+  --ok: #0f6f5c;  --warn: #7a5600;  --err: #b3261e;  --on-part: #ffffff;  --dot-on: #f2c063;
+
+  --c-intro: #4d5f5a;  --c-outro: #4d5f5a;  --c-default: #4d5f5a;
+  --c-verse: #1f62a8;  --c-pre: #0f6f5c;  --c-build: #0f6f5c;
+  --c-chorus: #a8286f; --c-hook: #a8286f; --c-bridge: #7a5600; --c-break: #6a47b8;
 }

@@ -7,24 +7,12 @@
   import { logout } from '../../lib/auth.js';
   import { isPhone, isFold, view, homographs, modal } from '../../lib/ui.js';
   import { saveVersion, newSong as openNew } from '../../lib/songs.js';
-  import { sectionRun } from '../../lib/sectionWrite.js';
   import { carryToNewSong } from '../../lib/session.js';
-  import { nikudWithHomographs, nakdan } from '../../lib/hebrew/nikud.js';
-  import { latinize, phonetic } from '../../lib/hebrew/translit.js';
-  import { applyVoice } from '../../lib/voice.js';
-  import { passBusy } from '../../lib/sectionPass.js';
+  import { lock, applyAll, VOICE_OPTS, pickVoice } from '../../lib/songTools.js';
   import Button from '../ui/Button.svelte';
   import Icon from '../ui/Icon.svelte';
 
   let menuOpen = $state(false);
-
-  /* who sings to whom: a property of the song, so it lives next to the title */
-  const VOICE_OPTS = [['m>f', 'vpMF'], ['m>m', 'vpMM'], ['f>m', 'vpFM'], ['f>f', 'vpFF']];
-  async function pickVoice(v) {
-    const n = await applyVoice(v);
-    if (n > 0) toast($t('vpFixed', { n }), 'success');
-    else if (n < 0) toast($t('toastNikudFail'), 'error');
-  }
 
   function newSong() {
     if ($hasContent && !confirm($t('confirmNew'))) return;
@@ -40,31 +28,7 @@
   function toggleTheme() { setSetting('theme', $settings.theme === 'light' ? 'dark' : 'light'); }
   function toggleLang() { setSetting('lang', $settings.lang === 'he' ? 'en' : 'he'); }
 
-  /* one thing at a time writes into the sections: a pass, a section being written, the voice or these tools */
-  const locked = $derived(!!$passBusy || !!$sectionRun);
-  async function applyAll(kind) {
-    menuOpen = false;
-    if (locked) return;
-    const secs = $song.sections.filter(s => (s.text || '').trim());
-    if (!secs.length) return toast($t('toastEmpty'), 'error');
-    passBusy.set('all');
-    const songId = $song.id, items = secs.map(s => ({ id: s.id, name: s.name, was: s.text })), amb = new Map();
-    try {
-      for (const it of items) {
-        if (kind === 'nikud') { const r = await nikudWithHomographs(it.was); it.text = r.text; amb.set(it.id, r.ambiguous); }
-        else if (kind === 'latin') { let src = it.was; try { src = await nakdan(it.was); } catch {} it.text = latinize(src); }
-        else it.text = phonetic(it.was);
-      }
-      if ($song.id !== songId) return toast($t('passGone'), '', 5000);
-      // one undo step; a section edited while this ran stays as the user left it
-      const { skipped } = actions.putTexts(items);
-      homographs.update(m => { const nm = new Map(m); for (const [id, l] of amb) if (!skipped.includes(id)) l.length ? nm.set(id, l) : nm.delete(id); return nm; });
-      toast($t('toastAllDone', { n: items.length - skipped.length }), 'success');
-      const kept = items.filter(it => skipped.includes(it.id)).map(it => it.name);
-      if (kept.length) toast($t('keptEdited', { s: kept.join(', ') }), '', 6000);
-    } catch { toast($t('toastNikudFail'), 'error'); }
-    finally { passBusy.set(''); }
-  }
+  const all = kind => { menuOpen = false; applyAll(kind); };
 
   function clickOutside(node) {
     const h = e => { if (!node.contains(e.target)) menuOpen = false; };
@@ -81,7 +45,7 @@
   <input class="title" placeholder={$t('songTitle')} value={$song.title}
          oninput={e => actions.setTitle(e.target.value)} />
 
-  <select class="ver voice" class:unset={!$song.voice} value={$song.voice || ''} disabled={locked}
+  <select class="ver voice" class:unset={!$song.voice} value={$song.voice || ''} disabled={$lock}
           onchange={e => pickVoice(e.target.value)} title={$t('vpTitle')}>
     <option value="">🎙 {$isPhone ? '?' : $t('vpLabel') + '?'}</option>
     {#each VOICE_OPTS as [v, k]}<option value={v}>🎙 {$t(k)}</option>{/each}
@@ -116,9 +80,9 @@
         <button onclick={() => { actions.toggleAllDir(); menuOpen = false; }}><Icon name="align" size={15} /> {$t('toggleDir')}</button>
         <hr />
         <div class="mh">{$t('menuSong')}</div>
-        <button onclick={() => applyAll('nikud')} disabled={locked}><span class="mono">נ׳</span> {$t('nikudAll')}</button>
-        <button onclick={() => applyAll('latin')} disabled={locked}><span class="mono">Aa</span> {$t('latinAll')}</button>
-        <button onclick={() => applyAll('phonetic')} disabled={locked}><span class="mono">/ˈ/</span> {$t('phoneticAll')}</button>
+        <button onclick={() => all('nikud')} disabled={$lock}><span class="mono">נ׳</span> {$t('nikudAll')}</button>
+        <button onclick={() => all('latin')} disabled={$lock}><span class="mono">Aa</span> {$t('latinAll')}</button>
+        <button onclick={() => all('phonetic')} disabled={$lock}><span class="mono">/ˈ/</span> {$t('phoneticAll')}</button>
         <hr />
         <button onclick={toggleLang}><Icon name="globe" size={15} /> {$t('language')} <span class="tag">{$settings.lang === 'he' ? 'HEB' : 'ENG'}</span></button>
         <button onclick={toggleTheme}><Icon name={$settings.theme === 'light' ? 'moon' : 'sun'} size={15} /> {$t('theme')}</button>
@@ -169,8 +133,8 @@
   .menu button:hover { background: var(--bg3); }
   .menu .danger { color: var(--err); }
   .menu hr { border: none; border-top: 1px solid var(--line); margin: 4px 0; }
-  .mh { font-size: 10px; font-weight: 700; color: var(--tx2); padding: 4px 10px 0; letter-spacing: .05em; }
-  .tag { margin-inline-start: auto; font-family: var(--font-mono); font-size: 10px; color: var(--accent); }
+  .mh { font-size: var(--fs-3xs); font-weight: 700; color: var(--tx2); padding: 4px 10px 0; letter-spacing: .05em; }
+  .tag { margin-inline-start: auto; font-family: var(--font-mono); font-size: var(--fs-3xs); color: var(--accent); }
   @media (max-width: 768px) {
     .bar { padding: 0 8px; gap: 3px; min-width: 0; }   /* no overflow: hidden here, it cuts the ⋯ menu off */
     .group :global(button) { width: 30px; }

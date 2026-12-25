@@ -2,7 +2,7 @@
   import { settings, setSetting } from '../../lib/settings.js';
   import { SUNO_VERSIONS } from '../../lib/suno.js';
   import { user, logout } from '../../lib/auth.js';
-  import { t } from '../../lib/i18n.js';
+  import { design, t } from '../../lib/i18n.js';
   import Button from '../ui/Button.svelte';
   import ComfySettings from '../settings/ComfySettings.svelte';
   import { BOOKMARKLET } from '../../lib/launch.js';
@@ -22,22 +22,27 @@
     <h3>{$t('appearance')}</h3>
     <div class="seg">
       {#each themes as th}
-        <button class:active={$settings.theme === th.id} onclick={() => setSetting('theme', th.id)}>{th.label}</button>
+        <button class:active={$settings.theme === th.id} aria-pressed={$settings.theme === th.id} onclick={() => setSetting('theme', th.id)}>{th.label}</button>
       {/each}
+    </div>
+    <h3>{$t('designTitle')}</h3>
+    <div class="seg">
+      <button class:active={$design === 'new'} aria-pressed={$design === 'new'} onclick={() => setSetting('design', 'new')}>{$t('designNew')}</button>
+      <button class:active={$design === 'classic'} aria-pressed={$design === 'classic'} onclick={() => setSetting('design', 'classic')}>{$t('designClassic')}</button>
     </div>
     <h3>{$t('language')}</h3>
     <div class="seg">
-      <button class:active={$settings.lang === 'he'} onclick={() => setSetting('lang', 'he')}>עברית</button>
-      <button class:active={$settings.lang === 'en'} onclick={() => setSetting('lang', 'en')}>English</button>
+      <button class:active={$settings.lang === 'he'} aria-pressed={$settings.lang === 'he'} onclick={() => setSetting('lang', 'he')}>עברית</button>
+      <button class:active={$settings.lang === 'en'} aria-pressed={$settings.lang === 'en'} onclick={() => setSetting('lang', 'en')}>English</button>
     </div>
   </section>
 
   <section class="card bm" id="suno-launch">
-    <h3>⚡ {$t('bmTitle')}</h3>
+    <h3><span class="emj">⚡</span> {$t('bmTitle')}</h3>
     <p class="faint">{$t('bmWhy')}</p>
     <ol class="steps">
       <li>{$t('bmStep1')}
-        <a class="bmlink" href={BOOKMARKLET} onclick={e => { e.preventDefault(); toast($t('bmDragHint')); }} draggable="true">⚡ MeloDraft → Suno</a>
+        <a class="bmlink" href={BOOKMARKLET} onclick={e => { e.preventDefault(); toast($t('bmDragHint')); }} draggable="true"><span class="emj">⚡</span> MeloDraft → Suno</a>
         <span class="faint">{$t('bmStep1b')}</span>
       </li>
       <li>{$t('bmStep2')} <Button size="sm" icon="copy" onclick={copyBm}>{$t('bmCopy')}</Button></li>
@@ -51,7 +56,7 @@
     <p class="faint">{$t('sunoVersionHint')}</p>
     <div class="seg">
       {#each SUNO_VERSIONS as v}
-        <button class:active={$settings.sunoVersion === v.id} onclick={() => setSetting('sunoVersion', v.id)}>
+        <button class:active={$settings.sunoVersion === v.id} aria-pressed={$settings.sunoVersion === v.id} onclick={() => setSetting('sunoVersion', v.id)}>
           {v.label}<small>{v.style} / {v.lyrics}</small>
         </button>
       {/each}
@@ -79,9 +84,9 @@
     flex: 1; min-width: 90px; padding: 10px 12px; border-radius: var(--r2); background: var(--bg2);
     border: 1px solid var(--line); color: var(--tx1); font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 2px;
   }
-  .seg button small { font-family: var(--font-mono); font-size: 10px; color: var(--tx2); }
+  .seg button small { font-family: var(--font-mono); font-size: var(--fs-3xs); color: var(--tx2); }
   .seg button.active { background: var(--accent-bg); border-color: var(--accent-bd); color: var(--accent); }
-  .adm { font-size: 10px; font-weight: 700; color: var(--warn); margin-inline-start: 6px; }
+  .adm { font-size: var(--fs-3xs); font-weight: 700; color: var(--warn); margin-inline-start: 6px; }
   .ver { font-size: var(--fs-xs); text-align: center; }
   .steps { padding-inline-start: 20px; display: flex; flex-direction: column; gap: 10px; font-size: var(--fs-sm); line-height: 1.6; }
   .bmlink { display: inline-block; margin: 4px 6px; padding: 8px 14px; border-radius: var(--r2); background: var(--suno); color: #fff; font-weight: 700; text-decoration: none; cursor: grab; }

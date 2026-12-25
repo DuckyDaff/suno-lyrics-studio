@@ -1,84 +1,56 @@
 <script>
   import { song } from '../../lib/song.js';
-  import { settings } from '../../lib/settings.js';
-  import { limits, levelFor, buildLyrics, ownHeader, SUNO_CREATE_URL } from '../../lib/suno.js';
-  import { t } from '../../lib/i18n.js';
-  import { toast } from '../../lib/toast.js';
-  import { copyText } from '../../lib/clipboard.js';
-  import { previewOpen } from '../../lib/ui.js';
+  import { ownHeader, SUNO_CREATE_URL } from '../../lib/suno.js';
+  import { lang, design, t } from '../../lib/i18n.js';
+  import { previewOpen, view } from '../../lib/ui.js';
+  import { sectionLabel } from '../../lib/strip.js';
   import { sectionColor } from '../../lib/sections.js';
-  import { launchSuno } from '../../lib/launch.js';
-  import { pending, pendingAsk, withFreshWords } from '../../lib/pending.js';
-  import { validateSong } from '../../lib/validate.js';
-  import { view } from '../../lib/ui.js';
-  import { setSetting } from '../../lib/settings.js';
+  import { pending, pendingAsk } from '../../lib/pending.js';
+  import { mediaUrl } from '../../lib/media.js';
+  import { outgoing as o, issueText, copy, launch, downloadCover } from '../../lib/send.js';
   import Button from '../ui/Button.svelte';
-  import { mediaUrl, downloadBlob } from '../../lib/media.js';
-  async function dlCover() { try { const b = await (await fetch(mediaUrl($song.coverPath))).blob(); downloadBlob(b, (($song.title || 'cover').replace(/[\\/:*?"<>|]+/g, '_')) + '-cover.png'); } catch { toast($t('toastCopyFail'), 'error'); } }
 
   let { modal = false } = $props();
-
-  const lim = $derived(limits($settings.sunoVersion));
-  const lyrics = $derived(buildLyrics($song));
-  const styleLen = $derived($song.style.trim().length);
-  const check = $derived(validateSong($song, lim));
-  const msg = i => $t('v_' + i.code).replace('{s}', i.section || '').replace('{d}', i.detail || '');
-
-  /* words just written and not in the editor yet: ask which ones to send / copy */
-  const launch = () => withFreshWords('launch', launchNow);
-  const copy = kind => withFreshWords('copy', () => copyNow(kind), kind);
-  function launchNow() {
-    if (!launchSuno()) return toast($t('toastNothing'), 'error');
-    if (!$settings.bookmarkletSeen) { toast($t('launchFirst'), '', 6000); setSetting('bookmarkletSeen', true); previewOpen.set(false); view.set('settings'); }
-    else toast($t('launchHint'), 'success', 5000);
-  }
-  async function copyNow(kind) {
-    const text = kind === 'style' ? $song.style.trim() : lyrics;
-    if (!text) return toast($t('toastNothing'), 'error');
-    (await copyText(text))
-      ? toast($t(kind === 'style' ? 'toastStyleCopied' : 'toastLyricsCopied'), 'success')
-      : toast($t('toastCopyFail'), 'error');
-  }
 </script>
 
 <div class="view">
   <header>
     <h2>{$t('exportTitle')}</h2>
-    {#if modal}<Button variant="ghost" icon="x" onclick={() => previewOpen.set(false)} />{/if}
+    {#if modal}<Button variant="ghost" icon="x" title={$t('close')} onclick={() => previewOpen.set(false)} />{/if}
   </header>
 
   {#if $pending}
     <button class="fresh" onclick={() => pendingAsk.set({ kind: '', go: null })}>⚠ {$t($pending.writing ? 'pdBarWriting' : 'pdBar')}</button>
   {/if}
 
-  <section class="block check {check.status}">
+  <section class="block check {$o.checked}">
     <div class="hd">
       <span class="lbl">{$t('checkTitle')}</span>
-      <span class="badge {check.status}">{check.status === 'ok' ? '✓ ' + $t('checkOk') : check.status === 'empty' ? $t('statusEmpty') : `${check.errs} ${$t('checkErrs')} · ${check.warns} ${$t('checkWarns')}`}</span>
+      <span class="badge {$o.checked}">{$o.checked === 'ok' ? '✓ ' + $t('checkOk') : $o.checked === 'empty' ? $t('statusEmpty') : `${$o.errs} ${$t('checkErrs')} · ${$o.warns} ${$t('checkWarns')}`}</span>
     </div>
-    {#if check.issues.length}
+    {#if $o.issues.length}
       <ul class="issues">
-        {#each check.issues as i}<li class={i.level}>{i.level === 'err' ? '✖' : '⚠'} {msg(i)}</li>{/each}
+        {#each $o.issues as i}<li class={i.level}>{i.level === 'err' ? '✖' : '⚠'} {$t && issueText({ ...i, section: i.section && sectionLabel(i.section, $lang) })}</li>{/each}
       </ul>
-    {:else}<p class="faint small">{$t(check.status === 'empty' ? 'checkEmptyHint' : 'checkOkHint')}</p>{/if}
+    {:else}<p class="faint small">{$t($o.checked === 'empty' ? 'checkEmptyHint' : 'checkOkHint')}</p>{/if}
   </section>
 
   <section class="block">
     <div class="hd">
       <span class="lbl">{$t('step1')}</span>
-      <span class="counter {levelFor(styleLen, lim.style) === 'ok' ? '' : levelFor(styleLen, lim.style)}">{styleLen} / {lim.style}</span>
+      <span class="counter {$o.styLevel === 'ok' ? '' : $o.styLevel}">{$o.style.length} / {$o.lim.style}</span>
     </div>
-    <pre class="box style">{$song.style.trim() || $t('emptyPreview')}</pre>
+    <pre class="box style">{$o.style || $t('emptyPreview')}</pre>
     <Button icon="copy" size="lg" onclick={() => copy('style')}>{$t('copyStyle')}</Button>
   </section>
 
   <section class="block">
     <div class="hd">
       <span class="lbl">{$t('step2')}</span>
-      <span class="counter {levelFor(lyrics.length, lim.lyrics) === 'ok' ? '' : levelFor(lyrics.length, lim.lyrics)}">{lyrics.length} / {lim.lyrics}</span>
+      <span class="counter {$o.lyrLevel === 'ok' ? '' : $o.lyrLevel}">{$o.lyrics.length} / {$o.lim.lyrics}</span>
     </div>
     <div class="box lyrics" dir="auto">
-      {#if !lyrics}<span class="faint">{$t('emptyPreview')}</span>{/if}
+      {#if !$o.lyrics}<span class="faint">{$t('emptyPreview')}</span>{/if}
       {#each $song.sections as sec}
         {@const text = (sec.text || '').trim()}
         {#if !ownHeader(text)}<span class="tag" style="color:{sectionColor(sec.name)}">[{sec.name}]</span>{/if}
@@ -86,12 +58,13 @@
       {/each}
     </div>
     <Button icon="copy" size="lg" onclick={() => copy('lyrics')}>{$t('copyLyrics')}</Button>
+    {#if $design === 'new'}<Button variant="ghost" icon="copy" size="lg" onclick={() => copy('all')}>{$t('copyAll')}</Button>{/if}
   </section>
 
   {#if $song.coverPath}
     <section class="block">
       <span class="lbl">{$t('coverLabel')}</span>
-      <div class="coverRow"><img class="coverImg" src={mediaUrl($song.coverPath)} alt="" /><Button size="sm" onclick={dlCover}>⬇ {$t('coverDownload')}</Button></div>
+      <div class="coverRow"><img class="coverImg" src={mediaUrl($song.coverPath)} alt="" /><Button size="sm" onclick={downloadCover}>⬇ {$t('coverDownload')}</Button></div>
     </section>
   {/if}
 
@@ -124,7 +97,7 @@
   .link { color: var(--accent); font-weight: 700; font-size: var(--fs-xs); text-decoration: underline; }
   .coverRow { display: flex; align-items: center; gap: 12px; }
   .coverImg { width: 120px; height: 120px; object-fit: cover; border-radius: var(--r2); border: 1px solid var(--line); }
-  .badge { font-size: var(--fs-xs); font-weight: 700; padding: 3px 9px; border-radius: 999px; }
+  .badge { font-size: var(--fs-xs); font-weight: 700; padding: 3px 9px; border-radius: var(--pill); }
   .fresh { text-align: start; padding: 10px 12px; border-radius: var(--r2); font-size: var(--fs-sm); font-weight: 700; color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent); }
   .badge.empty { color: var(--tx1); background: var(--bg2); }
   .badge.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); }

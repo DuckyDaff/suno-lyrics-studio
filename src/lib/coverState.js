@@ -40,6 +40,6 @@ export const coverErr = writable('');
 /** abort controller of the cover being written (survives tab switches) */
 export const coverAbort = { current: null };
 
-/** back to an empty Cover form */
-export function resetCover() { coverState.set(coverDefaults()); }
+/** back to an empty Cover form. The result can still be brought back (↩) */
+export function resetCover() { coverState.update(s => ({ ...coverDefaults(), prev: (s.output || '').trim() ? resultOf(s) : s.prev })); }
 export function setCover(patch) { coverState.update(s => ({ ...s, ...patch })); }

@@ -62,12 +62,12 @@
   .hd:hover { background: var(--bg2); color: var(--tx0); }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex-shrink: 0; }
   .name { flex: 1; }
-  .count { font-family: var(--font-mono); font-size: 10px; color: var(--tx2); }
+  .count { font-family: var(--font-mono); font-size: var(--fs-3xs); color: var(--tx2); }
   .chev { color: var(--tx2); transition: transform .15s; display: flex; }
   .chev.open { transform: rotate(180deg); }
   .chips { display: flex; flex-wrap: wrap; gap: 5px; padding: 2px 12px 12px; }
   .chip {
-    padding: 4px 10px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 600;
+    padding: 4px 10px; border-radius: var(--pill); font-size: var(--fs-xs); font-weight: 600;
     background: var(--bg2); border: 1px solid var(--line); color: var(--tx1); direction: ltr;
     transition: all .1s; max-width: 100%; text-align: left;
   }

@@ -26,7 +26,7 @@
   .tabs { display: flex; height: 100%; }
   button {
     flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-    color: var(--tx2); font-size: 11px; font-weight: 600;
+    color: var(--tx2); font-size: var(--fs-2xs); font-weight: 600;
   }
   button.active { color: var(--accent); }
 </style>

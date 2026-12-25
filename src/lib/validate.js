@@ -48,30 +48,30 @@ export function validateSong(song, lim) {
     const name = String(s.name || '').trim();
     const base = name.split(':')[0].trim();
     if (/chorus|hook|refrain/i.test(base)) hasChorus = true;
-    if (!known(name)) push('warn', 'unknownTag', { section: name });
-    if (!text.trim()) { if (anyText && !INSTR.test(base)) push('warn', 'emptySection', { section: name || '?' }); continue; }
+    if (!known(name)) push('warn', 'unknownTag', { id: s.id, section: name });
+    if (!text.trim()) { if (anyText && !INSTR.test(base)) push('warn', 'emptySection', { id: s.id, section: name || '?' }); continue; }
 
     // tags that appear inside the section body
     for (const m of text.matchAll(/^\s*\[([^\]]{1,60})\]\s*$/gm)) {
       const b = m[1].split(':')[0].trim();
       if (/chorus|hook|refrain/i.test(b)) hasChorus = true;
-      if (!known(m[1])) push('warn', 'unknownTag', { section: m[1] });
+      if (!known(m[1])) push('warn', 'unknownTag', { id: s.id, section: m[1] });
     }
     // unbalanced brackets
     const open = (text.match(/\[/g) || []).length, close = (text.match(/\]/g) || []).length;
-    if (open !== close) push('err', 'brackets', { section: name });
+    if (open !== close) push('err', 'brackets', { id: s.id, section: name });
     const po = (text.match(/\(/g) || []).length, pc = (text.match(/\)/g) || []).length;
-    if (po !== pc) push('warn', 'parens', { section: name });
+    if (po !== pc) push('warn', 'parens', { id: s.id, section: name });
     // lines over the breath limit (the same count as in "prepare for Suno")
     const long = rhythmProfile(buildLyrics({ sections: [s] })).reduce((n, p) => n + p.long.filter(Boolean).length, 0)
       + text.split('\n').filter(l => l.trim().length > MAX_LINE && !syllables(l)).length;
-    if (long) push('warn', long === 1 ? 'longLine' : 'longLines', { section: name, detail: String(long) });
+    if (long) push('warn', long === 1 ? 'longLine' : 'longLines', { id: s.id, section: name, detail: String(long) });
     // very long section (Suno tends to cut)
     const lines = text.split('\n').filter(l => l.trim() && !/^\s*\[/.test(l)).length;
-    if (lines > 24) push('warn', 'longSection', { section: name, detail: String(lines) });
+    if (lines > 24) push('warn', 'longSection', { id: s.id, section: name, detail: String(lines) });
     // duplicate section names
     const k = name.toLowerCase();
-    if (seen.has(k) && !/chorus|hook|refrain|instrumental|break|interlude/i.test(base)) push('warn', 'dupName', { section: name });
+    if (seen.has(k) && !/chorus|hook|refrain|instrumental|break|interlude/i.test(base)) push('warn', 'dupName', { id: s.id, section: name });
     seen.set(k, 1);
   }
   if (anyText && secs.length >= 3 && !hasChorus) push('warn', 'noChorus');

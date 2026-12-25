@@ -39,5 +39,5 @@
   .strip { height: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0; }
   .strip button { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 4px; width: 34px; border-radius: var(--r2); color: var(--tx2); }
   .strip button:hover { background: var(--bg3); color: var(--accent); }
-  .v { writing-mode: vertical-rl; font-size: 11px; font-weight: 700; letter-spacing: .04em; }
+  .v { writing-mode: vertical-rl; font-size: var(--fs-2xs); font-weight: 700; letter-spacing: .04em; }
 </style>

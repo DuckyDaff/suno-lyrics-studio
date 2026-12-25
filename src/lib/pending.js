@@ -47,6 +47,7 @@ export function insertCover({ replace = false } = {}) {
   const c = get(coverState), w = parseWild(c.output);
   const secs = parseLyrics(w.lyrics);
   if (!secs.length) return 0;
+  setCover({ applied: true });              // (first: opening the new song looks for covers that wait)
   if (replace) {
     keepVersion();
     actions.replaceAll(secs, w.style || null, { title: w.title });
@@ -61,7 +62,6 @@ export function insertCover({ replace = false } = {}) {
     if (src || srcTitle) song.update(s => ({ ...s, coverOf: src ? { id: src.id, title: src.title } : { title: srcTitle } }));
   }
   homographs.set(new Map());
-  setCover({ applied: true });
   return secs.length;
 }
 

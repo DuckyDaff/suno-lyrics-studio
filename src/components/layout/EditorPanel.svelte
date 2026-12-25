@@ -59,13 +59,13 @@
   }
   .strip:hover { color: var(--accent); background: var(--bg2); }
   .vlabel { writing-mode: vertical-rl; transform: rotate(180deg); font-size: var(--fs-xs); font-weight: 700; letter-spacing: .08em; }
-  .cnt { font-size: 10px; background: var(--bg3); border-radius: 999px; padding: 1px 6px; }
+  .cnt { font-size: var(--fs-3xs); background: var(--bg3); border-radius: var(--pill); padding: 1px 6px; }
   .ep { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; }
   .handle { position: absolute; inset-inline-start: -4px; top: 0; bottom: 0; width: 8px; cursor: col-resize; z-index: 5; }
   .handle:hover, .dragging .handle { background: var(--accent-bg); }
   .dragging { user-select: none; }
   .hd { display: flex; align-items: center; gap: 6px; padding: 8px 10px 8px 12px; border-bottom: 1px solid var(--line); flex-shrink: 0; }
   .title { font-size: var(--fs-sm); font-weight: 700; color: var(--tx1); flex: 1; }
-  .meta { font-size: 10px; color: var(--tx2); }
+  .meta { font-size: var(--fs-3xs); color: var(--tx2); }
   .body { flex: 1; min-height: 0; overflow-y: auto; }
 </style>

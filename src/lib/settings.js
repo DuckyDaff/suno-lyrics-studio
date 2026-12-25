@@ -1,6 +1,7 @@
 import { persisted } from './persist.js';
 
 export const settings = persisted('melodraft_v2_settings', {
+  design: 'new',        // new | classic (the design before the four stages)
   theme: 'dark',        // dark | light | system
   lang: 'he',           // he | en
   sunoVersion: 'v6',    // see suno.js

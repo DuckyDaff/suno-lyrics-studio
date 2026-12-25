@@ -1,6 +1,16 @@
+<script module>
+  /* the Style that is being written. Outside the box, so another stage or folding the phone does not lose it */
+  let aiFor = $state('');            // id of the song a Style is being written for
+  let draft = $state('');
+  let err = $state(null);            // { songId, text }
+  let ctrl = null, shown = 0;
+</script>
+
 <script>
   /** The Style of Music box inside ✨ Create: AI Style, randomizer in the chosen form, copy, history, exclude.
    *  It uses the same form as the lyrics (one shared style list), and the active artist's signature sound. */
+  import { onMount } from 'svelte';
+  import { get } from 'svelte/store';
   import { song, actions } from '../../lib/song.js';
   import { settings } from '../../lib/settings.js';
   import { limits, levelFor } from '../../lib/suno.js';
@@ -27,11 +37,8 @@
   let fusion = $state(false);
   let showHistory = $state(false);
   let exOpen = $state(false);
-  let aiFor = $state('');            // id of the song a Style is being written for
   const aiBusy = $derived(aiFor === $song.id);
-  let draft = $state('');
-  let err = $state('');
-  let ctrl = null;
+  onMount(() => { shown++; return () => { shown--; }; });
 
   function roll(any = false) {
     let form = $g.form;
@@ -47,7 +54,7 @@
     if (aiBusy) { ctrl?.abort(); return; }
     if ($busy || aiFor) return;
     const songId = $song.id, form = $g.form, sound = sig;
-    err = ''; aiFor = songId; draft = '';
+    err = null; aiFor = songId; draft = '';
     ctrl = new AbortController();
     const before = $song.style;
     pushHistory(before, $t('sbBefore'));
@@ -58,11 +65,13 @@
       if (!text) return;
       const out = sound ? mergeTags(sound, text) : text;
       pushHistory(out, '✨ ' + (form || 'AI'));
-      if ($song.id !== songId) return toast($t('sbLeft'), '', 6000);      // written for the song that was left
+      if (get(song).id !== songId) return toast($t('sbLeft'), '', 6000);      // written for the song that was left
       actions.setStyle(out);
       tagSong();
     } catch (e) {
-      if (e.code !== 'aborted') err = $t('aiErr_' + e.code) !== 'aiErr_' + e.code ? $t('aiErr_' + e.code) : $t('aiErr_api_error');
+      if (e.code === 'aborted') return;
+      err = { songId, text: $t('aiErr_' + e.code) !== 'aiErr_' + e.code ? $t('aiErr_' + e.code) : $t('aiErr_api_error') };
+      if (!shown || get(song).id !== songId) toast(`${$t('styleTitle')}: ${err.text}`, 'error', 6000);
     } finally { aiFor = ''; draft = ''; ctrl = null; }
   }
 
@@ -77,8 +86,8 @@
 
 <section class="sbox" class:busy={aiBusy}>
   <div class="hd">
-    <label class="ttl" for="sb-ta">🎨 {$t('styleTitle')}</label>
-    {#if sig}<span class="sig" title={sig}>{$activeArtist.emoji || '🎧'} {$t('sbSig', { name: $activeArtist.name })}</span>{/if}
+    <label class="ttl" for="sb-ta"><span class="emj">🎨</span> {$t('styleTitle')}</label>
+    {#if sig}<span class="sig" title={sig}><span class="emj">{$activeArtist.emoji || '🎧'}</span> {$t('sbSig', { name: $activeArtist.name })}</span>{/if}
     <span class="counter {lvl === 'ok' ? '' : lvl}">{aiBusy ? draft.length : len} / {lim.style}</span>
     <button class="cpy" onclick={copyStyle} disabled={!len || aiBusy}><Icon name="copy" size={13} /> {$t('copyStyle')}</button>
   </div>
@@ -88,29 +97,30 @@
 
   <div class="row wrap">
     <Button variant="primary" size="sm" icon={aiBusy ? 'x' : 'sparkles'} onclick={ai} disabled={$busy && !aiBusy}>{aiBusy ? $t('aiStop') : $t('sbAi')}</Button>
-    <Button size="sm" icon="dice" onclick={() => roll(false)} disabled={aiBusy}>{$t('sbRoll')} <span class="form mono">{$g.form}</span></Button>
-    <Button size="sm" variant="ghost" onclick={() => roll(true)} disabled={aiBusy} title={$t('sbSurpriseTitle')}>🎲 {$t('sbSurprise')}</Button>
-    <button class="pill" class:on={fusion} onclick={() => (fusion = !fusion)} title={$t('fusionHint')}><Icon name="sparkles" size={12} /> {$t('fusion')}</button>
+    <Button size="sm" icon="dice" onclick={() => roll(false)} disabled={aiBusy}>{$t('sbRoll')} <span class="form mono" dir="ltr">{$g.form}</span></Button>
+    <Button size="sm" variant="ghost" onclick={() => roll(true)} disabled={aiBusy} title={$t('sbSurpriseTitle')}><span class="emj">🎲</span> {$t('sbSurprise')}</Button>
+    <button class="pill" class:on={fusion} aria-pressed={!!(fusion)} onclick={() => (fusion = !fusion)} title={$t('fusionHint')}><Icon name="sparkles" size={12} /> {$t('fusion')}</button>
   </div>
   <p class="faint hint">{$t('sbHint')}</p>
 
   <div class="row wrap">
+    <span class="noem lkl">{$t('sbKeep')}</span>
     {#each FIELDS as f}
-      <button class="pill lock" class:on={$locks[f.key]} onclick={() => toggleLock(f.key)} title={$t('lockHint')}>
-        {$locks[f.key] ? '🔒' : '🔓'} {fieldLabel(f.key)}
+      <button class="pill lock" class:on={$locks[f.key]} aria-pressed={!!($locks[f.key])} onclick={() => toggleLock(f.key)} title={$t('lockHint')}>
+        <span class="emj">{$locks[f.key] ? '🔒' : '🔓'}</span> {fieldLabel(f.key)}
       </button>
     {/each}
     {#if anyLock}<button class="pill ghost" onclick={clearLocks}>{$t('unlockAll')}</button>{/if}
   </div>
 
-  {#if err}<div class="err"><Icon name="alert" size={13} /> {err}</div>{/if}
+  {#if err?.songId === $song.id}<div class="err" role="alert"><Icon name="alert" size={13} /> {err.text}</div>{/if}
 
   <div class="row between">
     <span class="row">
       <button class="linkBtn" onclick={() => (showHistory = !showHistory)} disabled={!$history.length}>
         <Icon name="undo" size={13} /> {$t('history')} {#if $history.length}({$history.length}){/if}
       </button>
-      <button class="linkBtn" onclick={() => (exOpen = !exOpen)}>🚫 {$t('excludeTitle')}{#if $song.exclude.trim()} ✓{/if}</button>
+      <button class="linkBtn" onclick={() => (exOpen = !exOpen)}><span class="emj">🚫</span> {$t('excludeTitle')}{#if $song.exclude.trim()}{' ✓'}{/if}</button>
     </span>
     <Button variant="ghost" size="sm" icon="x" onclick={() => { pushHistory($song.style, $t('sbBefore')); actions.setStyle(''); }} disabled={aiBusy || !len}>{$t('clear')}</Button>
   </div>
@@ -133,17 +143,17 @@
   .sbox.busy { border-color: var(--accent); }
   .hd { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .ttl { flex: 1; font-size: var(--fs-sm); font-weight: 800; color: var(--tx0); }
-  .sig { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; color: var(--accent); background: var(--accent-bg); border: 1px solid var(--accent-bd); max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .cpy { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-xs); font-weight: 700; color: var(--accent); padding: 4px 10px; border-radius: 999px; background: var(--bg1); border: 1px solid var(--accent-bd); }
+  .sig { font-size: var(--fs-2xs); font-weight: 700; padding: 2px 8px; border-radius: var(--pill); color: var(--accent); background: var(--accent-bg); border: 1px solid var(--accent-bd); max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cpy { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-xs); font-weight: 700; color: var(--accent); padding: 4px 10px; border-radius: var(--pill); background: var(--bg1); border: 1px solid var(--accent-bd); }
   .cpy:hover:not(:disabled) { background: var(--accent-bg); }
   .cpy:disabled { opacity: .4; }
   textarea.field { font-family: var(--font-mono); font-size: var(--fs-sm); line-height: 1.6; text-align: left; background: var(--bg1); }
   .row { display: flex; gap: 6px; align-items: center; }
   .row.wrap { flex-wrap: wrap; }
   .row.between { justify-content: space-between; }
-  .form { font-size: 10px; opacity: .8; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .hint { font-size: 11px; line-height: 1.45; }
-  .pill { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; color: var(--tx2); background: var(--bg1); border: 1px solid var(--line); }
+  .form { font-size: var(--fs-3xs); opacity: .8; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hint { font-size: var(--fs-2xs); line-height: 1.45; }
+  .pill { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: var(--pill); font-size: var(--fs-2xs); font-weight: 700; color: var(--tx2); background: var(--bg1); border: 1px solid var(--line); }
   .pill:hover { color: var(--tx0); border-color: var(--line2); }
   .pill.on { color: var(--accent); background: var(--accent-bg); border-color: var(--accent-bd); }
   .pill.lock.on { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
@@ -155,8 +165,8 @@
   .hist { list-style: none; display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow-y: auto; }
   .hist button { width: 100%; text-align: start; padding: 7px 9px; border-radius: var(--r2); background: var(--bg1); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
   .hist button:hover { border-color: var(--accent-bd); }
-  .hist b { font-size: 11px; color: var(--accent); }
-  .hist span { font-family: var(--font-mono); font-size: 11px; color: var(--tx1); direction: ltr; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .hist b { font-size: var(--fs-2xs); color: var(--accent); }
+  .hist span { font-family: var(--font-mono); font-size: var(--fs-2xs); color: var(--tx1); direction: ltr; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .chk { display: flex; align-items: center; gap: 6px; font-size: var(--fs-xs); font-weight: 600; color: var(--tx1); cursor: pointer; }
   .chk input { accent-color: var(--accent); }
 </style>

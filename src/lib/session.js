@@ -9,6 +9,7 @@ import { songs, goneElsewhere } from './songs.js';
 import { settings, setSetting } from './settings.js';
 import { artists } from './artists.js';
 import { genState, genRun, genOf, setGen, setGenOf, switchGen, dropGen, dropDraft, isPending, writingFor, leftSong, stashedIds } from './genState.js';
+import { coverState, coverStep, setCover } from './coverState.js';
 import { parseLyrics, parseWild } from './lyricsParse.js';
 import { autoTitle } from './launch.js';
 import { FORMS } from './data/forms.js';
@@ -47,6 +48,25 @@ export function settleLeft(songId) {
   toast(tr('genSaved', { t: nameOf(entry) }), 'success', 5000);
 }
 
+/** a cover that is ready, and not saved, for a song that is not open: say where it waits, or save it when nobody can go back there */
+export function settleCover(songId, left = null) {
+  const c = get(coverState), tr = get(t);
+  if (c.forSong !== songId || get(song).id === songId || get(coverStep) || c.outMode !== 'cover' || c.applied || !(c.output || '').trim()) return;
+  const known = inLibrary(songId);
+  if (known && !known.deleted) { if (!left) toast(tr('cvWaits', { t: nameOf(known) }), '', 5000); return; }
+  if (known) return;                                       // the user deleted it, with everything in it
+  const w = parseWild(c.output), sections = parseLyrics(w.lyrics).map(x => ({ id: uid(), name: x.name, text: x.text || '', dir: 'rtl' }));
+  if (!sections.length) return;
+  const src = c.source === 'library' ? inLibrary(c.songId) : null, title = src ? src.title || '' : c.source === 'paste' ? c.title : '';
+  const now = Date.now(), base = blankSong();
+  const entry = { ...base, ...(left ? { voice: left.voice, artist: left.artist } : {}), sections, style: w.style || '', updatedAt: now, createdAt: now, versions: [], deleted: false,
+    ...(src || title ? { coverOf: src ? { id: src.id, title } : { title } } : {}) };
+  entry.title = w.title || autoTitle(entry);
+  songs.update(l => [...l, entry]);
+  setCover({ applied: true });
+  toast(tr('cvKept', { t: nameOf(entry) }), 'success', 5000);
+}
+
 function onSwitch(from, to) {
   const moving = carry; carry = false;
   const artistId = get(settings).artistId || '';
@@ -63,6 +83,7 @@ function onSwitch(from, to) {
     if (a && !known && !drafted && FORMS.includes(a.form)) setGen({ form: a.form });
     if (!writingFor(from.id)) settleLeft(from.id);       // lyrics still being written are settled when they end
   }
+  settleCover(from.id, from);
   for (const id of stashedIds()) if (inLibrary(id)?.deleted && !(goneElsewhere.has(id) && get(genRun)?.songId === id)) dropGen(id);
 }
 

@@ -70,5 +70,5 @@
   .kinds { display: flex; gap: 4px; background: var(--bg2); padding: 3px; border-radius: var(--r2); }
   .kinds button { flex: 1; padding: 6px 8px; border-radius: var(--r1); font-size: var(--fs-xs); font-weight: 700; color: var(--tx2); }
   .kinds button.on { background: var(--bg1); color: var(--accent); box-shadow: 0 1px 3px rgba(0,0,0,.25); }
-  .hint { font-size: 11px; line-height: 1.4; }
+  .hint { font-size: var(--fs-2xs); line-height: 1.4; }
 </style>

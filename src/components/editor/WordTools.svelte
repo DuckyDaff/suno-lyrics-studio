@@ -75,6 +75,7 @@
     await runSection(sec, op);
   }
 
+  const inView = node => { node.scrollIntoView({ block: 'nearest' }); };
   function clickOutside(node) {
     const h = e => { if (!node.contains(e.target)) { aiOpen = false; toolOpen = false; } };
     document.addEventListener('pointerdown', h, true);
@@ -90,7 +91,7 @@
       {running ? $t('aiStop') : 'AI'}
     </Button>
     {#if aiOpen}
-      <div class="menu two">{#each OPS as op}<button onclick={() => ai(op)}>{$t('aiOp_' + op)}</button>{/each}</div>
+      <div class="menu two" use:inView>{#each OPS as op}<button onclick={() => ai(op)}>{$t('aiOp_' + op)}</button>{/each}</div>
     {/if}
   </div>
   <span class="sep"></span>
@@ -108,7 +109,7 @@
   <div class="wrap">
     <Button size="sm" variant="ghost" icon="chevronDown" title={$t('menuSection')} disabled={!!working || running} onclick={() => (toolOpen = !toolOpen, aiOpen = false)} />
     {#if toolOpen && !running}
-      <div class="menu">
+      <div class="menu end" use:inView>
         <div class="mh">{$t('menuSection')}</div>
         <button onclick={() => apply('nikud', 'all')}>נ׳ {$t('toolNikud')}</button>
         <button onclick={() => apply('latin', 'all')}>Aa {$t('toolLatin')}</button>
@@ -130,8 +131,9 @@
     background: var(--bg2); border: 1px solid var(--line2); border-radius: var(--r2); box-shadow: var(--shadow);
     padding: 4px; display: flex; flex-direction: column; gap: 2px;
   }
+  .menu.end { inset-inline: auto 0; }
   .menu.two { display: grid; grid-template-columns: 1fr 1fr; min-width: 200px; }
   .menu button { padding: 8px 10px; border-radius: var(--r1); font-size: var(--fs-xs); font-weight: 600; color: var(--tx0); text-align: start; }
   .menu button:hover { background: var(--bg3); color: var(--accent); }
-  .mh { font-size: 10px; font-weight: 700; color: var(--tx2); padding: 4px 10px 2px; letter-spacing: .05em; }
+  .mh { font-size: var(--fs-3xs); font-weight: 700; color: var(--tx2); padding: 4px 10px 2px; letter-spacing: .05em; }
 </style>

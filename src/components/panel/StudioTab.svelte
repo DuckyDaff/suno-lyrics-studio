@@ -1,7 +1,7 @@
 <script>
   import { LIB } from '../../lib/data/library.js';
   import { studioText } from '../../lib/ui.js';
-  import { t } from '../../lib/i18n.js';
+  import { design, t } from '../../lib/i18n.js';
   import { toast } from '../../lib/toast.js';
   import { copyText } from '../../lib/clipboard.js';
   import ChipGroups from '../ui/ChipGroups.svelte';
@@ -54,7 +54,7 @@
     </div>
     <div class="row">
       <select class="field sel" bind:value={genre}>
-        <option value="">🎵 {$t('allGenres')}</option>
+        <option value="">{$design === 'new' ? '' : '🎵 '}{$t('allGenres')}</option>
         {#each Object.keys(LIB.studioGenres) as g}<option value={g}>{GENRE_LABELS[g] || g}</option>{/each}
       </select>
       <select class="field sel" bind:value={cat}>
@@ -75,10 +75,10 @@
 <style>
   .tab { display: flex; flex-direction: column; min-height: 100%; }
   .top { position: sticky; top: 0; z-index: 2; background: var(--bg1); padding: 12px 12px 8px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
-  .hint { font-size: 11px; line-height: 1.45; }
+  .hint { font-size: var(--fs-2xs); line-height: 1.45; }
   .out { display: flex; flex-direction: column; gap: 4px; }
   .hd { display: flex; align-items: center; gap: 4px; }
-  .lbl { flex: 1; font-family: var(--font-mono); font-size: 10px; font-weight: 700; letter-spacing: .12em; color: var(--accent); display: flex; gap: 8px; align-items: baseline; }
+  .lbl { flex: 1; font-family: var(--font-mono); font-size: var(--fs-3xs); font-weight: 700; letter-spacing: .12em; color: var(--accent); display: flex; gap: 8px; align-items: baseline; }
   textarea.field { font-family: var(--font-mono); font-size: var(--fs-xs); line-height: 1.6; text-align: left; }
   .row { display: flex; gap: 6px; }
   .sel { flex: 1; min-width: 0; padding: 7px 8px; font-size: var(--fs-xs); }
