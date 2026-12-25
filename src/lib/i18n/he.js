@@ -168,6 +168,9 @@ export default {
   loginTitle: 'התחברות', registerTitle: 'הרשמה', username: 'שם משתמש', password: 'סיסמה', email: 'אימייל',
   loginBtn: 'התחבר', registerBtn: 'הירשם', noAccount: 'אין לך חשבון?', haveAccount: 'יש לך חשבון?',
   loginError: 'ההתחברות נכשלה',
+  ggLogin: 'המשך עם Google', ggConnect: 'חבר את Google', ggWhy: 'כניסה בלי לזכור סיסמה: מחברים כאן את חשבון Google פעם אחת, ואחר כך בכל מכשיר לוחצים "המשך עם Google".',
+  ggOn: 'אפשר להיכנס עם Google:', ggDrop: 'נתק את Google', ggOffAsk: 'לנתק את Google? אחר כך אפשר להיכנס רק עם שם המשתמש והסיסמה, ואין באתר איפוס לסיסמה ששכחת.', ggOff: 'Google נותק', ggLinked: 'Google מחובר. מעכשיו אפשר להיכנס איתו בכל מכשיר',
+  aiErr_google_unknown: 'חשבון Google הזה עוד לא מחובר לאתר. במכשיר שכבר מחובר, פתח את ההגדרות ולחץ "חבר את Google"', aiErr_google_denied: 'הכניסה עם Google בוטלה', aiErr_google_expired: 'הכניסה עם Google לא הושלמה בזמן. נסה שוב', aiErr_google_refused: 'Google לא אישר את הכניסה. נסה שוב', aiErr_google_taken: 'חשבון Google הזה כבר מחובר למשתמש אחר באתר', aiErr_google_down: 'הכניסה עם Google לא עובדת כרגע. נסה שוב בעוד רגע', aiErr_google_off: 'אי אפשר להיכנס כאן עם Google. נסה מהכתובת הרגילה של האתר',
   // Style box inside Create
   sbAi: 'כתוב Style עם AI', sbRoll: 'הגרל בסגנון', sbSurprise: 'הפתע אותי', sbSurpriseTitle: 'סגנון אקראי מהרשימה, גם הסגנון של היצירה מתעדכן',
   sbHint: 'אותה רשימת סגנונות של היצירה: מה שבחרת ב"צורה" קובע גם את ה-Style.', sbBefore: 'לפני השינוי', sbSig: 'כולל חתימת {name}',

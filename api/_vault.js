@@ -1,6 +1,9 @@
 // api/_vault.js — small secrets of the site in Redis, encrypted (AES-256-GCM, with a key made from JWT_SECRET that is not in Redis).
 const crypto = require('crypto');
 
+/** the site's own address, where Suno and Google send the browser back to */
+const SITE = 'https://suno-lyrics-studio-five.vercel.app';
+
 async function kv(...cmd) {
   const url = (process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '').replace(/[/]+$/, '');
   const tok = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -40,4 +43,4 @@ function verifyToken(token) {
 }
 const bearer = req => (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
 
-module.exports = { kv, canSave, seal, unseal, verifyToken, bearer };
+module.exports = { SITE, kv, canSave, seal, unseal, verifyToken, bearer };

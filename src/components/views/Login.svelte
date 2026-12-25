@@ -1,7 +1,11 @@
 <script>
+  import { onMount } from 'svelte';
   import { login, register } from '../../lib/auth.js';
+  import { googleState, toGoogle, googleBad } from '../../lib/google.js';
+  import { errMsg } from '../../lib/aiError.js';
   import { t } from '../../lib/i18n.js';
   import Button from '../ui/Button.svelte';
+  import GoogleButton from '../ui/GoogleButton.svelte';
 
   let mode = $state('login');
   let username = $state('');
@@ -9,13 +13,20 @@
   let email = $state('');
   let error = $state('');
   let busy = $state(false);
+  let google = $state(false);
+  onMount(() => { googleState().then(s => { google = s.on; }).catch(() => {}); });
 
   async function submit(e) {
     e.preventDefault();
-    error = ''; busy = true;
+    error = ''; $googleBad = ''; busy = true;
     try {
       mode === 'login' ? await login(username.trim(), password) : await register(username.trim(), password, email.trim());
     } catch (err) { error = err.message || $t('loginError'); }
+    busy = false;
+  }
+  async function viaGoogle() {
+    error = ''; $googleBad = ''; busy = true;
+    try { await toGoogle(); } catch (err) { $googleBad = err.code; }
     busy = false;
   }
 </script>
@@ -33,10 +44,11 @@
     <input class="field" type="password" placeholder={$t('password')} bind:value={password}
            autocomplete={mode === 'login' ? 'current-password' : 'new-password'} required />
 
-    {#if error}<p class="err">{error}</p>{/if}
+    {#if error || $googleBad}<p class="err" role="alert">{error || errMsg($googleBad)}</p>{/if}
 
     <Button type="submit" variant="primary" size="lg" disabled={busy}>{$t(mode === 'login' ? 'loginBtn' : 'registerBtn')}</Button>
-    <button type="button" class="switch" onclick={() => { mode = mode === 'login' ? 'register' : 'login'; error = ''; }}>
+    {#if google && mode === 'login'}<GoogleButton label={$t('ggLogin')} onclick={viaGoogle} disabled={busy} />{/if}
+    <button type="button" class="switch" onclick={() => { mode = mode === 'login' ? 'register' : 'login'; error = ''; $googleBad = ''; }}>
       {$t(mode === 'login' ? 'noAccount' : 'haveAccount')} <b>{$t(mode === 'login' ? 'registerBtn' : 'loginBtn')}</b>
     </button>
   </form>

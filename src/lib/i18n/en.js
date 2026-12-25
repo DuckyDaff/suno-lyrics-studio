@@ -159,6 +159,9 @@ export default {
   loginTitle: 'Sign in', registerTitle: 'Sign up', username: 'Username', password: 'Password', email: 'Email',
   loginBtn: 'Sign in', registerBtn: 'Sign up', noAccount: 'No account?', haveAccount: 'Have an account?',
   loginError: 'Sign in failed',
+  ggLogin: 'Continue with Google', ggConnect: 'Connect Google', ggWhy: 'Sign in without a password to remember: connect your Google account here once, and then press "Continue with Google" on any device.',
+  ggOn: 'You can sign in with Google:', ggDrop: 'Disconnect Google', ggOffAsk: 'Disconnect Google? After that you can sign in only with your username and password, and the site has no reset for a forgotten password.', ggOff: 'Google was disconnected', ggLinked: 'Google is connected. You can now sign in with it on any device',
+  aiErr_google_unknown: 'This Google account is not connected to the site yet. On a device that is signed in, open Settings and press "Connect Google"', aiErr_google_denied: 'Signing in with Google was cancelled', aiErr_google_expired: 'Signing in with Google was not finished in time. Try again', aiErr_google_refused: 'Google did not approve the sign-in. Try again', aiErr_google_taken: 'This Google account is already connected to another user of the site', aiErr_google_down: 'Signing in with Google does not work right now. Try again in a moment', aiErr_google_off: 'Signing in with Google is not possible here. Try the regular address of the site',
   // Style box inside Create
   sbAi: 'Write Style with AI', sbRoll: 'Roll in', sbSurprise: 'Surprise me', sbSurpriseTitle: 'A random style from the list (the Create form follows)',
   sbHint: 'Same style list as Create: the form you picked also drives the Style.', sbBefore: 'Before the change', sbSig: 'includes {name} signature',

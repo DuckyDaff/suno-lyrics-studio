@@ -79,7 +79,9 @@ module.exports = async function handler(req, res) {
     if (username.toLowerCase() === payload.username.toLowerCase())
       return res.status(400).json({ ok: false, error: 'אי אפשר למחוק את עצמך' });
     try {
-      await kv('DEL', `user:${username.toLowerCase()}`);
+      const key = `user:${username.toLowerCase()}`, raw = await kv('GET', key), google = raw && JSON.parse(raw).google;
+      await kv('DEL', key);
+      if (google) await kv('DEL', `google:${google.sub}`);
       return res.json({ ok: true });
     } catch (e) { return res.status(500).json({ ok: false, error: e.message }); }
   }

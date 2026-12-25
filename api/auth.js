@@ -14,6 +14,12 @@ function signToken(payload) {
   return `${h}.${p}.${s}`;
 }
 
+/** the sign-in token of a user: the admin's has no end, the others' is good for 30 days */
+function session(user) {
+  const now = Math.floor(Date.now() / 1000);
+  return signToken({ username: user.username, role: user.role, iat: now, ...(user.role !== 'admin' ? { exp: now + 30 * 24 * 60 * 60 } : {}) });
+}
+
 function verifyToken(token) {
   const parts = (token || '').split('.');
   if (parts.length !== 3) throw new Error('malformed');
@@ -99,12 +105,7 @@ module.exports = async function handler(req, res) {
       const user = JSON.parse(raw);
       const ok = await checkPwd(password, user.passwordHash);
       if (!ok) return res.status(401).json({ ok: false, error: 'שם משתמש או סיסמה שגויים' });
-      const isAdmin = user.role === 'admin';
-      const token = signToken({
-        username: user.username, role: user.role,
-        iat: Math.floor(Date.now()/1000),
-        ...(!isAdmin ? { exp: Math.floor(Date.now()/1000) + 30*24*60*60 } : {})
-      });
+      const token = session(user);
       return res.json({ ok: true, token, username: user.username, role: user.role });
     } catch (e) {
       console.error('login:', e);
@@ -155,11 +156,7 @@ module.exports = async function handler(req, res) {
       await kv('SET', `user:${username.toLowerCase()}`, JSON.stringify(user));
       if (isAdmin) await kv('SET', 'system:admin_created', '1');
 
-      const token = signToken({
-        username, role: user.role,
-        iat: Math.floor(Date.now()/1000),
-        ...(user.role !== 'admin' ? { exp: Math.floor(Date.now()/1000) + 30*24*60*60 } : {})
-      });
+      const token = session(user);
       return res.json({ ok: true, token, username, role: user.role });
     } catch (e) {
       console.error('register:', e);
@@ -169,3 +166,4 @@ module.exports = async function handler(req, res) {
 
   return res.status(400).json({ ok: false, error: 'פעולה לא מוכרת' });
 };
+module.exports.session = session;

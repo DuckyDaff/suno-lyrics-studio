@@ -3,10 +3,9 @@
 // keeps it encrypted in Redis. It is used to read which model versions the account has.
 const crypto = require('crypto');
 const mcp = require('@modelcontextprotocol/client');
-const { kv, canSave, seal, unseal } = require('./_vault.js');
+const { SITE, kv, canSave, seal, unseal } = require('./_vault.js');
 
 const SERVER = 'https://api.suno.com/mcp';
-const SITE = 'https://suno-lyrics-studio-five.vercel.app';
 // who we are, for Suno: the address of a public description of the site (public/suno-client.json)
 const CLIENT = { client_id: `${SITE}/suno-client.json` };
 const REDIRECT = `${SITE}/api/suno-callback`;

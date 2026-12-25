@@ -1,4 +1,4 @@
-import { writable } from 'svelte/store';
+import { get, writable } from 'svelte/store';
 
 // Same localStorage keys as v1 so existing sessions carry over.
 function load() {
@@ -43,6 +43,9 @@ export function logout() {
   ['suno_token', 'suno_username', 'suno_role'].forEach(k => localStorage.removeItem(k));
   user.set(null);
 }
+
+// Signing in with Google happens on other pages. The arrow back shows this one as it was before, so it has to start again
+addEventListener('pageshow', e => { if (e.persisted && load()?.token !== get(user)?.token) location.reload(); });
 
 /** Verify token in background; only log out on an explicit rejection. */
 export async function verify() {

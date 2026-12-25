@@ -7,6 +7,7 @@
   import { toast } from './lib/toast.js';
   import { startSync } from './lib/sync.js';
   import { startVersions } from './lib/sunoLink.js';
+  import { startGoogle } from './lib/google.js';
   import './lib/session.js';       // the Create form and the artist follow the open song
   import Shell from './components/layout/Shell.svelte';
   import StageShell from './components/stage/StageShell.svelte';
@@ -17,6 +18,7 @@
     verify();
     startSync();
     startVersions();
+    startGoogle();
     if ($user && restoredFromSave) setTimeout(() => toast($t('toastRestored')), 500);
   });
 
