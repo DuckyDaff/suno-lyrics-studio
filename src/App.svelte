@@ -6,6 +6,7 @@
   import { restoredFromSave } from './lib/song.js';
   import { toast } from './lib/toast.js';
   import { startSync } from './lib/sync.js';
+  import { startVersions } from './lib/sunoLink.js';
   import './lib/session.js';       // the Create form and the artist follow the open song
   import Shell from './components/layout/Shell.svelte';
   import StageShell from './components/stage/StageShell.svelte';
@@ -15,6 +16,7 @@
   onMount(() => {
     verify();
     startSync();
+    startVersions();
     if ($user && restoredFromSave) setTimeout(() => toast($t('toastRestored')), 500);
   });
 

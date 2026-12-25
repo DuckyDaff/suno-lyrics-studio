@@ -1,10 +1,10 @@
 <script>
   import { settings, setSetting } from '../../lib/settings.js';
-  import { SUNO_VERSIONS } from '../../lib/suno.js';
   import { user, logout } from '../../lib/auth.js';
   import { design, t } from '../../lib/i18n.js';
   import Button from '../ui/Button.svelte';
   import ComfySettings from '../settings/ComfySettings.svelte';
+  import SunoSettings from '../settings/SunoSettings.svelte';
   import KeySettings from '../settings/KeySettings.svelte';
   import { BOOKMARKLET } from '../../lib/launch.js';
   import { copyText } from '../../lib/clipboard.js';
@@ -54,17 +54,7 @@
     <p class="faint small">{$t('bmNote')}</p>
   </section>
 
-  <section class="card">
-    <h3>{$t('sunoVersion')}</h3>
-    <p class="faint">{$t('sunoVersionHint')}</p>
-    <div class="seg">
-      {#each SUNO_VERSIONS as v}
-        <button class:active={$settings.sunoVersion === v.id} aria-pressed={$settings.sunoVersion === v.id} onclick={() => setSetting('sunoVersion', v.id)}>
-          {v.label}<small>{v.style} / {v.lyrics}</small>
-        </button>
-      {/each}
-    </div>
-  </section>
+  <SunoSettings />
 
   <ComfySettings />
 
@@ -87,7 +77,6 @@
     flex: 1; min-width: 90px; padding: 10px 12px; border-radius: var(--r2); background: var(--bg2);
     border: 1px solid var(--line); color: var(--tx1); font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 2px;
   }
-  .seg button small { font-family: var(--font-mono); font-size: var(--fs-3xs); color: var(--tx2); }
   .seg button.active { background: var(--accent-bg); border-color: var(--accent-bd); color: var(--accent); }
   .adm { font-size: var(--fs-3xs); font-weight: 700; color: var(--warn); margin-inline-start: 6px; }
   .ver { font-size: var(--fs-xs); text-align: center; }

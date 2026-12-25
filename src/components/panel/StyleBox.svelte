@@ -13,7 +13,7 @@
   import { get } from 'svelte/store';
   import { song, actions } from '../../lib/song.js';
   import { settings } from '../../lib/settings.js';
-  import { limits, levelFor } from '../../lib/suno.js';
+  import { limitsOf, levelFor } from '../../lib/suno.js';
   import { t } from '../../lib/i18n.js';
   import { toast } from '../../lib/toast.js';
   import { generate, busy } from '../../lib/ai.js';
@@ -28,7 +28,7 @@
   /** buildFields(mode) → the shared generation payload (form, idea, mix, music, genre hint…) */
   let { buildFields } = $props();
 
-  const lim = $derived(limits($settings.sunoVersion));
+  const lim = $derived($limitsOf($settings.sunoVersion));
   const len = $derived($song.style.length);
   const lvl = $derived(levelFor(len, lim.style));
   const sig = $derived(($activeArtist?.sound || '').trim());

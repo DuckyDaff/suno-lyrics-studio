@@ -1,7 +1,7 @@
 <script>
   import { song, actions, canUndo, canRedo, hasContent, undo, redo } from '../../lib/song.js';
   import { settings, setSetting } from '../../lib/settings.js';
-  import { SUNO_VERSIONS } from '../../lib/suno.js';
+  import { versionsFor } from '../../lib/suno.js';
   import { t } from '../../lib/i18n.js';
   import { toast } from '../../lib/toast.js';
   import { logout } from '../../lib/auth.js';
@@ -53,7 +53,7 @@
 
   {#if !$isPhone}
     <select class="ver" value={$settings.sunoVersion} onchange={e => setSetting('sunoVersion', e.target.value)} title={$t('sunoVersionHint')}>
-      {#each SUNO_VERSIONS as v}<option value={v.id}>{v.label}</option>{/each}
+      {#each $versionsFor($settings.sunoVersion) as v (v.id)}<option value={v.id}>{v.id === 'auto' ? $t('svAuto', { v: v.label }) : v.label}</option>{/each}
     </select>
   {/if}
 
@@ -70,7 +70,7 @@
         {#if $isPhone}
           <label class="mrow"><span class="mono">v</span> {$t('sunoVersion')}
             <select class="ver" value={$settings.sunoVersion} onchange={e => setSetting('sunoVersion', e.target.value)}>
-              {#each SUNO_VERSIONS as v}<option value={v.id}>{v.label}</option>{/each}
+              {#each $versionsFor($settings.sunoVersion) as v (v.id)}<option value={v.id}>{v.id === 'auto' ? $t('svAuto', { v: v.label }) : v.label}</option>{/each}
             </select></label>
           <hr />
         {/if}

@@ -3,21 +3,10 @@
 //   POST   {key}   → checks the key with Anthropic, then saves it encrypted
 //   DELETE         → forgets the saved key (the one set on the server is used again)
 // The key itself never goes back to the browser and never to the log.
-const crypto = require('crypto');
 const sdk = require('@anthropic-ai/sdk');
 const Anthropic = sdk.Anthropic || sdk.default || sdk;
 const { anthropicKey, saveKey, dropKey, canSave, missing, refusal } = require('./_key.js');
-
-function verifyToken(token) {
-  const parts = (token || '').split('.');
-  if (parts.length !== 3) throw new Error('malformed');
-  const [h, p, s] = parts;
-  const expected = crypto.createHmac('sha256', process.env.JWT_SECRET).update(`${h}.${p}`).digest('base64url');
-  if (s.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(s), Buffer.from(expected))) throw new Error('invalid');
-  const payload = JSON.parse(Buffer.from(p, 'base64url').toString());
-  if (payload.exp && Math.floor(Date.now() / 1000) > payload.exp) throw new Error('expired');
-  return payload;
-}
+const { verifyToken, bearer } = require('./_vault.js');
 
 const client = apiKey => new Anthropic({ apiKey, maxRetries: 1, timeout: 10000 });
 /** free: is the key accepted (whether there is credit left is known only by writing) */
@@ -43,7 +32,7 @@ module.exports = async function handler(req, res) {
 
   if (!canSave()) return json(503, { ok: false, error: 'no_secret' });
   let who;
-  try { who = verifyToken((req.headers.authorization || '').replace(/^Bearer\s+/i, '')); }
+  try { who = verifyToken(bearer(req)); }
   catch { return json(401, { ok: false, error: 'unauthorized' }); }
   if (who.role !== 'admin') return json(403, { ok: false, error: 'admin_only' });
 

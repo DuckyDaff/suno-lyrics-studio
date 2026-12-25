@@ -10,7 +10,7 @@
   import { genState as g } from '../../lib/genState.js';
   import { outgoing as o, issueText, downloadCover, textOf } from '../../lib/send.js';
   import { blocks, sectionNamed, showSection } from '../../lib/stage.js';
-  import { limits } from '../../lib/suno.js';
+  import { limitsOf } from '../../lib/suno.js';
   import { sectionLabel } from '../../lib/strip.js';
   import { lang, t } from '../../lib/i18n.js';
   import { TILES, copied, copyTile } from './tiles.js';
@@ -20,7 +20,7 @@
   const bars = $derived($blocks.reduce((n, b) => n + b.bars, 0));
   const secs = $derived(bars && $blocks.every(b => b.bars || b.empty) ? estimateSeconds([{ bars }], '4/4', $styleBpm) : 0);
   const time = $derived(secs ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` : '');
-  const tune = $derived([limits($settings.sunoVersion).label, $song.voice && $t($song.voice.startsWith('m') ? 'suM' : 'suF'), time && $t('suAbout', { t: time })].filter(Boolean));
+  const tune = $derived([$limitsOf($settings.sunoVersion).label, $song.voice && $t($song.voice.startsWith('m') ? 'suM' : 'suF'), time && $t('suAbout', { t: time })].filter(Boolean));
   const size = kind => {
     if (kind === 'lyrics') return $o.lyrics && $o.status !== 'empty' ? $t('suOf', { a: $o.lyrics.length, b: $o.lim.lyrics }) : $t('suEmpty');
     if (kind === 'style') return $o.style ? $t('suOf', { a: $o.style.length, b: $o.lim.style }) : $t('suEmpty');

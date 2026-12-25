@@ -2,7 +2,7 @@
 import { derived, get } from 'svelte/store';
 import { song } from './song.js';
 import { settings, setSetting } from './settings.js';
-import { limits, levelFor, buildLyrics } from './suno.js';
+import { limitsOf, levelFor, buildLyrics } from './suno.js';
 import { validateSong } from './validate.js';
 import { launchSuno, autoTitle } from './launch.js';
 import { withFreshWords } from './pending.js';
@@ -15,8 +15,8 @@ import { toast } from './toast.js';
 const tr = (key, vars) => get(t)(key, vars);
 
 /** { lyrics, style, lim, issues, errs, warns, lyrLevel, styLevel, status: 'ok' | 'warn' | 'over' | 'empty', checked: the same without "close to the limit" } */
-export const outgoing = derived([song, settings], ([s, set]) => {
-  const lim = limits(set.sunoVersion), lyrics = buildLyrics(s), style = s.style.trim(), check = validateSong(s, lim);
+export const outgoing = derived([song, settings, limitsOf], ([s, set, of]) => {
+  const lim = of(set.sunoVersion), lyrics = buildLyrics(s), style = s.style.trim(), check = validateSong(s, lim);
   const lyrLevel = levelFor(lyrics.length, lim.lyrics), styLevel = levelFor(style.length, lim.style), any = l => lyrLevel === l || styLevel === l;
   return { lyrics, style, lim, ...check, checked: check.status, lyrLevel, styLevel,
     status: check.status === 'over' || any('over') ? 'over' : check.status === 'warn' || any('warn') ? 'warn' : check.status };

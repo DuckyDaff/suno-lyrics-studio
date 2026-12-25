@@ -4,8 +4,9 @@ export const settings = persisted('melodraft_v2_settings', {
   design: 'new',        // new | classic (the design before the four stages)
   theme: 'dark',        // dark | light | system
   lang: 'he',           // he | en
-  sunoVersion: 'v6',    // see suno.js
-  v6Default: false,     // one-time bump of an older stored default to v6
+  sunoVersion: 'auto',  // 'auto' (the newest) or a version, see suno.js
+  v6Default: false,     // (older) one-time bump of a stored default to v6
+  autoVersion: false,   // one-time move from the default of then to 'auto'
   aiModel: 'fast',      // fast | quality
   editorW: 440,         // desktop editor panel width (px)
   editorCollapsed: true, // desktop editor panel starts collapsed
@@ -24,12 +25,11 @@ export const settings = persisted('melodraft_v2_settings', {
   migrate: () => ({
     theme: localStorage.getItem('melodraft_theme') || 'dark',
     lang: localStorage.getItem('melodraft_lang') || 'he',
-    sunoVersion: localStorage.getItem('melodraft_suno_ver') || 'v6',
   }),
 });
 
-// existing users: move the default once to v6 (they can still pick an older model)
-settings.update(s => s.v6Default ? s : { ...s, sunoVersion: 'v6', v6Default: true });
+// existing users: move once from the default (v6) to the newest there is; an older version that was picked by hand stays
+settings.update(s => s.autoVersion ? s : { ...s, sunoVersion: !s.v6Default || s.sunoVersion === 'v6' ? 'auto' : s.sunoVersion, v6Default: true, autoVersion: true });
 
 export function setSetting(key, value) {
   settings.update(s => ({ ...s, [key]: value }));
