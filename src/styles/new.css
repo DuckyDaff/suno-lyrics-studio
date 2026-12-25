@@ -156,6 +156,11 @@ html[data-design="new"] .tagsBody .chips { padding: 2px 18px 14px; gap: 6px; }
 html[data-design="new"] .stage .wt { display: flex; flex-direction: column; gap: 12px; }
 html[data-design="new"] .stage .wt .warnChip, html[data-design="new"] .stage .wt.main .fx:not(.done) .run:not(:disabled) { display: none; }
 html[data-design="new"] .stage .fx .sp { display: none; }
+html[data-design="new"] .stage .say { font-size: 15px; }
+html[data-design="new"] .stage .say :is(.act, .chip, .hd) { min-height: 44px; font-size: 15px; }
+html[data-design="new"] .stage .say :is(p, small) { font-size: 14px; }
+html[data-design="new"] .stage .say .chip { align-items: center; font-size: 17px; }
+html[data-design="new"] .stage .say .chip span { font-size: 15px; }
 html[data-design="new"] .stage :is(.fx, .syn) .list li { border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; font-size: 15px; padding: 8px 0; }
 html[data-design="new"] .stage .syn .k { color: var(--tx2); font-size: 13px; }
 html[data-design="new"] .stage .rh, html[data-design="new"] .song .rh { font-size: 13px; }

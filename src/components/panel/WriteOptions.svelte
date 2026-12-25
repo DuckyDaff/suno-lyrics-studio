@@ -15,6 +15,7 @@
 <div class="opts">
   {#if structure}<label class="chk"><input type="checkbox" bind:checked={$g.useStructure} /> {$t('aiUseStructure')} <span class="faint mono">{$song.sections.map(x => x.name).join(' · ')}</span></label>{/if}
   <label class="chk"><input type="checkbox" checked={$settings.autoNikud} onchange={e => setSetting('autoNikud', e.target.checked)} /> {$t('aiAutoNikud')}</label>
+  {#if $settings.autoNikud}<label class="chk" title={$t('sayModeTitle')}><input type="checkbox" checked={$settings.sunoNikud !== false} onchange={e => setSetting('sunoNikud', e.target.checked)} /> {$t('sayMode')}</label>{/if}
   <label class="chk" title={$t('fxTitle')}><input type="checkbox" checked={$settings.autoSunoFix} onchange={e => setSetting('autoSunoFix', e.target.checked)} /> <span class="emj">🗣</span> {$t('fxAuto')}</label>
   <label class="chk"><input type="checkbox" checked={$settings.producerTagOn} onchange={e => setSetting('producerTagOn', e.target.checked)} /> {$t('aiTag')}
     {#if $activeArtist?.tag}<span class="artTag mono" dir="ltr">{$activeArtist.tag}</span><span class="faint">{$t('arTagFrom', { name: $activeArtist.name })}</span>{:else}

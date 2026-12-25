@@ -29,7 +29,9 @@ export function transliterateHebrew(text) {
     const vowels = () => marks.map(n => VOWELS[n] ?? '').join('');
 
     if (c === 'ו') {
-      if (marks.includes('ּ')) { out += 'u'; i = j; continue; }
+      const own = marks.some(n => /[\u05b0-\u05bb\u05c7]/.test(n) && n !== 'ֹ');          // a vowel of its own: a consonant (מִצְוָּה, מִצְווָה)
+      if (!marks.length && chars[j] === 'ו' && /[\u05b0-\u05b8]/.test(chars[j + 1] || '')) { i = j; continue; }
+      if (marks.includes('ּ') && !own) { out += 'u'; i = j; continue; }
       if (marks.includes('ֺ') || marks.includes('ֹ')) { out += 'o'; i = j; continue; }
       out += 'v' + vowels(); i = j; continue;
     }
@@ -49,6 +51,7 @@ export function transliterateHebrew(text) {
     let con = CONS[c] ?? c;
     if (c === 'ב' && !dagesh) con = 'v';
     if (c === 'פ' && !dagesh) con = 'f';
+    if (c === 'כ' && !dagesh) con = 'ch';
     out += con + vowels();
     i = j;
   }

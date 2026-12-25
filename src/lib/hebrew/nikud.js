@@ -4,23 +4,28 @@
  */
 import { get } from 'svelte/store';
 import { song } from '../song.js';
+import { MARKS, HAS_MARK, HE_WORD, giveBack, forSuno, spellForSuno, onLines, isTag, isRisky, hardened, splitPrefix } from './sunoSpell.js';
+import { forSunoOn, write, soften, harden, sayList } from './say.js';
 /** the open song's "who sings to whom" ('' when not set) */
 export const songVoice = () => get(song)?.voice || '';
 
-const NAKDAN_BODY = t => ({ task: 'nakdan', data: t, genre: 'modern', addmorph: false });
+// for Suno: keep (marked) the letters that the textbook spelling with nikud leaves out, and tell a kamatz that is said "o"
+const NAKDAN_BODY = (t, all) => ({ task: 'nakdan', data: t, genre: 'modern', addmorph: false, ...(all ? { keepmetagim: true, keepqq: true } : {}) });
 
 export const HEBREW_RE = /[א-ת]/;
-export const NIKUD_RE  = /[ְ-ׇ]/;
+export const NIKUD_RE  = HAS_MARK;
 
-export function stripNikud(str) { return str.replace(/[ְ-ׇ]/g, ''); }
+export function stripNikud(str) { return str.replace(MARKS, ''); }
 
-/** Raw Dicta token array: [{word, sep, options:[...]}, …] */
+/** Dicta's token array: [{word, sep, options:[...]}, …]; for Suno, the options hold every letter that was written */
 export async function nakdanRaw(text) {
+  const all = forSunoOn();
   const resp = await fetch('/api/nikud', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(NAKDAN_BODY(text)),
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(NAKDAN_BODY(text, all)),
   });
   if (!resp.ok) throw new Error('HTTP ' + resp.status);
-  return await resp.json();
+  const raw = await resp.json();
+  return all && Array.isArray(raw) ? raw.map(x => (x?.options?.length ? { ...x, options: x.options.map(giveBack) } : x)) : raw;
 }
 
 /** Text with nikud (first option per word). */
@@ -112,21 +117,6 @@ export const HOMOGRAPH_DICT = {
   'התעלת': { masc: 'הִתְעַלְתָּ', fem: 'הִתְעַלְתְּ' },
 };
 
-/** Which of two nikud options is masculine / feminine (heuristic). */
-export function classifyGender(opt1, opt2) {
-  if (/תָּ$|תָ$|תַּ$/.test(opt1)) return { masc: opt1, fem: opt2 };
-  if (/תְּ$|תְ$/.test(opt1))      return { masc: opt2, fem: opt1 };
-  if (/תָּ$|תָ$/.test(opt2))      return { masc: opt2, fem: opt1 };
-  if (/תְּ$|תְ$/.test(opt2))      return { masc: opt1, fem: opt2 };
-  if (/ָה$/.test(opt1))           return { masc: opt2, fem: opt1 };
-  if (/ָה$/.test(opt2))           return { masc: opt1, fem: opt2 };
-  if (/ֶת$/.test(opt1))     return { masc: opt2, fem: opt1 };
-  if (/ֶת$/.test(opt2))     return { masc: opt1, fem: opt2 };
-  if (/ִים$/.test(opt1))    return { masc: opt1, fem: opt2 };
-  if (/ִים$/.test(opt2))    return { masc: opt2, fem: opt1 };
-  return opt1.length <= opt2.length ? { masc: opt1, fem: opt2 } : { masc: opt2, fem: opt1 };
-}
-
 /** [{ word, masc, fem }] for words whose gender is ambiguous in the raw response. */
 export function findGenderAmbiguous(rawData) {
   const out = [], seen = new Set();
@@ -136,13 +126,10 @@ export function findGenderAmbiguous(rawData) {
     const word = item.word ?? '';
     if (!word || seen.has(word)) continue;
     const dict = HOMOGRAPH_DICT[word];
-    if (dict) { seen.add(word); out.push({ word, masc: dict.masc, fem: dict.fem }); continue; }
-    const opts = item.options;
-    if (!opts || opts.length < 2) continue;
-    if (stripNikud(opts[0]) !== stripNikud(opts[1]) || opts[0] === opts[1]) continue;
-    const { masc, fem } = classifyGender(opts[0], opts[1]);
-    if (masc === fem) continue;
-    seen.add(word); out.push({ word, masc, fem });
+    if (dict) { seen.add(word); out.push({ word, masc: write(dict.masc), fem: write(dict.fem) }); continue; }
+    const pair = genderPair(item.options);
+    if (!pair) continue;
+    seen.add(word); out.push({ word, masc: write(pair.masc), fem: write(pair.fem) });
   }
   return out;
 }
@@ -194,6 +181,9 @@ function chooseGender(pair, prev, v) {
 
 /** tokens with a flag for words whose form depends on gender */
 function buildTokens(rawData, choices, voice) {
+  return tokens(rawData, choices, voice).map(x => ({ ...x, t: write(x.t) }));
+}
+function tokens(rawData, choices, voice) {
   const v = parseVoice(voice);
   const out = [];
   let prev = [];
@@ -231,7 +221,7 @@ export async function regenderLyrics(text, voice) {
   const idx = [];
   lines.forEach((l, i) => { if (HEBREW_RE.test(l) && !/^\s*\[/.test(l) && !/^\s*(TITLE|STYLE):/i.test(l)) idx.push(i); });
   if (!idx.length) return { text, changed: 0 };
-  const raw = await nakdanRaw(idx.map(i => stripNikud(lines[i])).join('\n'));
+  const raw = await nakdanRaw(idx.map(i => toRead(lines[i])).join('\n'));
   if (!Array.isArray(raw)) return { text, changed: 0 };
   const MARK = '\u0001';
   const marked = buildTokens(raw, null, voice).map(x => (x.g ? MARK + x.t : x.t)).join('').split('\n');
@@ -242,13 +232,17 @@ export async function regenderLyrics(text, voice) {
     if (a.length !== b.length) return;
     lines[li] = a.map((w, j) => {
       if (!b[j].includes(MARK)) return w;
-      const nw = b[j].replace(MARK, '');
-      if (nw !== w) changed++;
-      return nw;
+      const nw = b[j].replace(MARK, ''), soft = soften(w);
+      if (nw === w || nw === write(soft)) return w;             // the same form, only written in another way
+      changed++;
+      return soft !== w ? harden(nw) : nw;
     }).join('');
   });
   return { text: lines.join('\n'), changed };
 }
+
+/** the bare letters for Dicta, in the spelling that says the most (חֹדֶשׁ → חודש, and not חדש) */
+const toRead = line => stripNikud(forSunoOn() ? forSuno(soften(line)) : line);
 
 /** Hebrew words (2+ letters) that carry no nikud at all */
 export function unvocalizedWords(text) {
@@ -272,20 +266,25 @@ async function nakdanLineRetry(line, voice) {
 }
 
 /**
- * Vocalize a whole Suno-formatted lyrics text. Section tags, TITLE:/STYLE: lines and
+ * Vocalize a whole Suno-formatted lyrics text, written the way Suno reads best (see sunoSpell.js; with
+ * own: false only the words that had no nikud are touched). Section tags, TITLE:/STYLE: lines and
  * lines without Hebrew are left untouched. Pass 1 sends everything in one request;
  * pass 2 re-runs (sequentially, with a retry) any line that still has bare Hebrew words,
  * so a hiccup at Dicta cannot leave half a song unvocalized. When three lines in a row fail the service is
  * down, and the rest stays bare rather than keeping everyone waiting. onProgress(done, total).
  */
-export async function nikudLyrics(text, onProgress, voice = songVoice()) {
+export async function nikudLyrics(text, onProgress, voice = songVoice(), { own = true } = {}) {
+  const done = await vocalizeBare(text, onProgress, voice);
+  return own && forSunoOn() ? onLines(done, write) : done;
+}
+async function vocalizeBare(text, onProgress, voice) {
   const lines = String(text || '').replace(/\r/g, '').split('\n');
   const idx = [];
   lines.forEach((l, i) => { if (lineNeedsNikud(l)) idx.push(i); });
   if (!idx.length) return text;
   onProgress?.(0, idx.length);
   try {
-    const raw = await nakdanRaw(idx.map(i => stripNikud(lines[i])).join('\n'));
+    const raw = await nakdanRaw(idx.map(i => toRead(lines[i])).join('\n'));
     const out = buildNikudText(raw, null, voice).split('\n');
     if (out.length === idx.length) idx.forEach((i, k) => { lines[i] = keepVocalized(lines[i], out[k]); });
   } catch {}
@@ -295,18 +294,28 @@ export async function nikudLyrics(text, onProgress, voice = songVoice()) {
   let k = 0, failed = 0;
   for (const i of left) {
     if (failed === 3) break;
-    try { lines[i] = keepVocalized(lines[i], await nakdanLineRetry(stripNikud(lines[i]), voice)); failed = 0; } catch { failed++; }
+    try { lines[i] = keepVocalized(lines[i], await nakdanLineRetry(toRead(lines[i]), voice)); failed = 0; } catch { failed++; }
     onProgress?.(idx.length - left.length + (++k), idx.length);
   }
   return lines.join('\n');
 }
 
-/** Nikud a text; returns { text, ambiguous } */
-export async function nikudWithHomographs(text, voice = songVoice()) {
-  const raw = await nakdanRaw(text);
-  const out = buildNikudText(raw, null, voice) || text;
+/**
+ * Nikud a text; returns { text, ambiguous }. Everything is vocalized anew, except the way of writing that the user
+ * chose for a word (סִי-פּוּר); with bare: true only the words that have no nikud are.
+ */
+export async function nikudWithHomographs(text, voice = songVoice(), { bare = false } = {}) {
+  const on = forSunoOn(), raw = await nakdanRaw(on ? spellForSuno(soften(text)) : text);
+  let out = buildNikudText(raw, null, voice) || text, chosen = s => s;
+  const was = text.trim().split('\n'), now = out.split('\n');
+  if (was.length === now.length) out = now.map((l, i) => (isTag(was[i]) ? was[i] : bare ? keepVocalized(was[i], l) : l)).join('\n');
+  if (!bare) {
+    const other = new Set(sayList(text).done.map(([, w]) => splitPrefix(w)[1]));
+    if (other.size) chosen = s => s.replace(HE_WORD, w => (isRisky(w) && other.has(splitPrefix(w)[1]) ? hardened(w) : w));
+    out = onLines(out, chosen);
+  }
   // which form each ambiguous word got, so the per-word gender bar starts on the right button
   const fem = a => out.includes(a.fem) && !out.includes(a.masc);
-  const ambiguous = findGenderAmbiguous(raw).map(a => ({ ...a, current: fem(a) ? a.fem : a.masc, gender: fem(a) ? 'fem' : 'masc' }));
+  const ambiguous = findGenderAmbiguous(raw).map(a => ({ ...a, masc: chosen(a.masc), fem: chosen(a.fem) })).filter(a => out.includes(a.masc) || out.includes(a.fem)).map(a => ({ ...a, current: fem(a) ? a.fem : a.masc, gender: fem(a) ? 'fem' : 'masc' }));
   return { text: out, ambiguous };
 }

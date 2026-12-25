@@ -10,6 +10,8 @@ import { takeSnap, applyPass, passBusy, passes, undone, addPass, takeBack, canPu
 import { runSunoFix, breathless } from './sunoFix.js';
 import { nikudLyrics, nikudWithHomographs, nakdan, unvocalizedWords, HEBREW_RE } from './hebrew/nikud.js';
 import { latinize, phonetic } from './hebrew/translit.js';
+import { thinWords, onLines } from './hebrew/sunoSpell.js';
+import { say, sayList, learn, forget, rewrite, write } from './hebrew/say.js';
 import { genState } from './genState.js';
 import { busy } from './ai.js';
 import { sectionRun } from './sectionWrite.js';
@@ -91,7 +93,7 @@ export async function freshWords() {
   const snap = takeSnap(), he = HEBREW_RE.test(snap.lyrics), voice = get(song).voice || '';
   passBusy.set('syn');
   try {
-    const r = await runSynonyms(snap.lyrics, { language: he ? 'Hebrew' : '', level: get(synLevel), vocalize: get(settings).autoNikud && he ? x => nikudLyrics(x, null, voice) : null });
+    const r = await runSynonyms(snap.lyrics, { language: he ? 'Hebrew' : '', level: get(synLevel), vocalize: get(settings).autoNikud && he ? x => nikudLyrics(x, null, voice, { own: false }) : null });
     const { rec, kept, short } = applyPass(snap, r.lyrics);
     mark(rec);
     addPass({ kind: 'syn', songId: snap.songId, rec, changes: r.changes, at: Date.now() });
@@ -112,7 +114,32 @@ export function synRedo() {
 }
 export const hideMarks = () => synMarks.set({});
 
+/* ── how vocalized words are written for Suno: a ו that nikud replaced, and words that Suno may miss ── */
+const quiet = { thin: [], risky: [], done: [] };
+/** { thin: [[word, with its ו]], risky: [[word, how it can be written]], done: [[as it is written, word]] } */
+export const sayings = derived([lyrics, settings, say], ([l, set]) => (set.sunoNikud !== false && HEBREW_RE.test(l) ? { thin: thinWords(l), ...sayList(l) } : quiet));
+/** fn on the words of every section, in one undo step */
+function respell(fn) {
+  const items = get(song).sections.filter(x => HEBREW_RE.test(x.text || '')).map(x => ({ id: x.id, was: x.text, text: fn(x.text) })).filter(x => x.text !== x.was);
+  if (!items.length) return;
+  actions.putTexts(items);
+  // the masculine / feminine bar looks for its words as they are in the text
+  homographs.update(m => new Map([...m].map(([id, l]) => [id, items.some(x => x.id === id) ? l.map(x => ({ ...x, masc: fn(x.masc), fem: fn(x.fem), current: fn(x.current) })) : l])));
+}
+/** one word, in this song and in the next ones */
+export function sayWord(w) { if (get(lock)) return; learn([w], true); respell(x => rewrite(x, w)); }
+/** and back */
+export function sayBack(w) { if (get(lock)) return; respell(x => rewrite(x, w, true)); forget(w); }
+/** all of them, in this song only */
+export function sayAll() {
+  if (get(lock)) return;
+  const list = get(sayings).risky.map(([w]) => w);
+  learn(list, false); respell(x => list.reduce((s, w) => rewrite(s, w), x));
+}
+export function fillVav() { if (!get(lock)) respell(x => onLines(x, write)); }
+
 /* ── nikud, Latin letters or phonetic spelling for the whole song ── */
+/** kind: 'nikud' (all the words anew) | 'bare' (only the ones without nikud) | 'latin' | 'phonetic' */
 export async function applyAll(kind) {
   if (get(lock)) return;
   const secs = get(song).sections.filter(s => (s.text || '').trim());
@@ -121,7 +148,7 @@ export async function applyAll(kind) {
   const songId = get(song).id, items = secs.map(s => ({ id: s.id, name: s.name, was: s.text })), amb = new Map();
   try {
     for (const it of items) {
-      if (kind === 'nikud') { const r = await nikudWithHomographs(it.was); it.text = r.text; amb.set(it.id, r.ambiguous); }
+      if (kind === 'nikud' || kind === 'bare') { const r = await nikudWithHomographs(it.was, undefined, { bare: kind === 'bare' }); it.text = r.text; amb.set(it.id, r.ambiguous); }
       else if (kind === 'latin') { let src = it.was; try { src = await nakdan(it.was); } catch {} it.text = latinize(src); }
       else it.text = phonetic(it.was);
     }

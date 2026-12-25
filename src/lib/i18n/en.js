@@ -191,6 +191,10 @@ export default {
   synKind_word: 'Synonym', synKind_spelling: 'Spelling', synKind_phrasing: 'Phrasing',
   synUndo: 'Undo', synRedo: 'Redo', synHide: 'Hide highlight', synFail: 'Swapping failed, the text is unchanged',
   // prepare for Suno
+  sayMode: 'Write nikud the way Suno reads it: the ו stays (שולחן, חודש)', sayModeTitle: 'The sound does not change. The letter ו stays written, and a dagesh appears only in ב, כ, פ, where it is heard. Off: nikud by the grammar rules',
+  sayThin: 'In {n} words the ו is gone and only nikud is left', sayThin1: 'In one word the ו is gone and only nikud is left', sayThinBtn: 'Add the ו',
+  sayRisky: '{n} words with a dagesh that Suno may miss', sayRisky1: 'One word with a dagesh that Suno may miss', sayNoRisky: 'Words written differently for Suno', sayWhy: 'Suno sometimes sings ב, כ or פ with a dagesh as if it had none. Tap a word, and it is written so that the sound is clear. The site remembers it for the next songs too.',
+  sayAll: 'Write all of them like this, in this song only', sayDone: 'Written differently. Tap to put back:', sayWord: 'Write {how} instead of {w}', sayBack: 'Put {how} back to {w}',
   fxRun: 'Prepare for Suno', fxAgain: 'Check again for Suno', fxBusy: 'Preparing for Suno…',
   fxTitle: 'A producer pass: respells words Suno would misread (geresh sounds, slang, loanwords, acronyms, numbers) and evens out the rhythm',
   fxSummary: '{s} pronunciation · {r} rhythm fixes', fxNone: 'Nothing needed fixing', fxRevert: 'Undo fixes',

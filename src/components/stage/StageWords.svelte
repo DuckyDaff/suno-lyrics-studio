@@ -36,7 +36,7 @@
     {/if}
     {#if $left.bare}
       <li style="--d:var(--warn)"><div>{$t('wdBare', { n: $left.bare })}<small>{names($leftIn.bare)}</small></div>
-        <button class="s-ctl" onclick={() => applyAll('nikud')} disabled={$lock}>{$t('wdNikud')}</button></li>
+        <button class="s-ctl" onclick={() => applyAll('bare')} disabled={$lock}>{$t('wdNikud')}</button></li>
     {/if}
     {#if !$left.n}<li><div>{$t('wdOk')}<small>{$t(hebrew && $settings.autoNikud ? 'wdOkWhy' : 'wdOkWhyLat')}</small></div></li>{/if}
   </ul>

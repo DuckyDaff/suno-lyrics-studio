@@ -184,8 +184,9 @@ function artistText(b) {
 
 /* ── Suno delivery: how the text must be WRITTEN so Suno sings it right ─────────────────── */
 const SUNO_HE = `SUNO HEBREW PRONUNCIATION. Suno reads the text literally: it guesses the sound from the spelling, usually ignores the geresh (צ׳ ג׳ ז׳), misreads ambiguous unvocalized words, and mangles slang, loanwords, acronyms and numbers. Write every word so it can only be read one way. Use the lightest tool that works, in this order:
-1. Nikud on ambiguous words: homographs and gender forms (אַתָּה / אַתְּ, סֵפֶר / סַפָּר, בֹּקֶר / בָּקָר), and a final patach genuva (רוּחַ, יָדוּעַ).
-2. Full spelling (כתיב מלא): add ו for o/u and י for i so the vowel is visible (צפור → ציפור, תכף → תיכף, שמים → שמיים, אזן → אוזן).
+1. Nikud on ambiguous words: homographs and gender forms (אַתָּה / אַתְּ, סֵפֶר / סַפָּר, בּוֹקֶר / בָּקָר), and a final patach genuva (רוּחַ, יָדוּעַ).
+2. Full spelling (כתיב מלא): add ו for o/u and י for i so the vowel is visible (צפור → ציפור, תכף → תיכף, שמים → שמיים, אזן → אוזן). Nikud never replaces a letter: a word with nikud keeps its ו (חוֹדֶשׁ, שׁוּלְחָן, חוֹכְמָה, never חֹדֶשׁ, שֻׁלְחָן, חָכְמָה).
+   A dagesh is written only where it is heard, in ב כ פ (סִיפּוּר, מְחַכָּה, הַבַּיִת). Suno may miss one inside a rare word or a name, or where the soft sound makes another word (סַפָּר / סָפָר): write כּ there as ק, or put a hyphen before the בּ or פּ (סַ-פָּר).
 3. Geresh sounds, which Suno drops: צ׳ (ch) is ALWAYS written טש in Hebrew letters, never in Latin (ביצ׳ית → ביטשית, צ׳יפס → טשיפס, צ׳ילבה → טשילבה). ג׳ (j) and ז׳ (zh) have no safe Hebrew spelling: an English loanword is simply written as the English word (ג׳ינס → jeans); a Hebrew or Arabic slang word is written in Latin letters with its Hebrew syllables (ג׳ינג׳י → jinji, ג׳ורה → jora).
 4. Slang and loanwords Suno may not know (תכלס, סחבק, חפיף, סבבה, יאללה, וואלה, מאמי, אחשלי): spell them phonetically with full spelling and nikud, or split them by syllable with hyphens (תכ-לס), or, if Hebrew letters still fail, write that single word in Latin letters spelled to be read by English rules with the Hebrew syllables (tachles, sababa, yalla; use kh for ח, tz for צ). Latin only for single words, never for whole lines.
 5. English words inside Hebrew lyrics are written in Latin letters (baby, party, OK), never in Hebrew letters (בייבי). A Hebrew prefix on a Latin word is written in Latin too, joined with a hyphen (הג׳ינס → ha-jeans, ובייבי → ve-baby, לפארטי → le-party); never glue Hebrew letters to Latin ones.
@@ -395,7 +396,7 @@ function buildUser(b) {
         musicText(b),
         `Never add, remove, rename or reorder section tags. Keep every backing line and the spoken intro tag in parentheses; fix ad-libs only as described above.`,
         `Breath check: count the syllables of every sung line; any line over the limit must be split or get a comma, and each split is listed under CHANGES as rhythm. Split only at a real breath point (see the rules above): read both halves alone, and if either one stops on a word that needs the next line, move the split or use a comma instead.`,
-        `Nikud: keep existing nikud exactly on every word you do not change. On a word you change, add nikud only where the nikud itself is the fix; otherwise leave it bare (nikud is added automatically afterwards).`,
+        `Nikud: keep existing nikud exactly on every word you do not change. A word written with a hyphen before בּ or פּ, or with ק in place of כּ (סִי-פּוּר, שִׁיקוֹר), was written that way on purpose: keep it. On a word you change, add nikud only where the nikud itself is the fix; otherwise leave it bare (nikud is added automatically afterwards).`,
         `Output EXACTLY this format and nothing else:`,
         `LYRICS:`,
         `<the complete lyrics, every section tag and every line, in order>`,
