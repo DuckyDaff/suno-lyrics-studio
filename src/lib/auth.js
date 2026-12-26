@@ -39,6 +39,9 @@ export async function register(username, password, email) {
   save(await call({ action: 'register', username, password, email }));
 }
 
+/** signed in some other way, with the same answer from the server */
+export const enter = save;
+
 export function logout() {
   ['suno_token', 'suno_username', 'suno_role'].forEach(k => localStorage.removeItem(k));
   user.set(null);

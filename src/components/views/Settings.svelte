@@ -7,6 +7,7 @@
   import SunoSettings from '../settings/SunoSettings.svelte';
   import KeySettings from '../settings/KeySettings.svelte';
   import GoogleSettings from '../settings/GoogleSettings.svelte';
+  import PairSettings from '../settings/PairSettings.svelte';
   import { BOOKMARKLET } from '../../lib/launch.js';
   import { copyText } from '../../lib/clipboard.js';
   import { toast } from '../../lib/toast.js';
@@ -62,6 +63,7 @@
   <section class="card">
     <h3>{$t('account')}</h3>
     <p>{$t('signedInAs')} <b>{$user?.username}</b> {#if $user?.role === 'admin'}<span class="adm">admin</span>{/if}</p>
+    <PairSettings />
     <GoogleSettings />
     <Button variant="danger" icon="logout" onclick={logout}>{$t('logout')}</Button>
   </section>
