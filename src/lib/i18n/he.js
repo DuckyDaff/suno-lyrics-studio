@@ -63,7 +63,7 @@ export default {
   toastNew: 'שיר חדש', toastUndo: 'בוטל', toastRedo: 'שוחזר', toastSoon: 'מגיע בשלב הבא',
   // hebrew tools
   nikudWordTitle: 'ניקוד המילה שבסמן (או הטקסט המסומן)', latinWordTitle: 'אותיות לטיניות למילה שבסמן', phoneticWordTitle: 'כתיב פונטי למילה שבסמן',
-  menuSection: 'לכל החלק', menuSong: 'כלי עברית — לכל השיר', nikudAll: 'נקד את כל השיר', latinAll: 'לטיני לכל השיר', phoneticAll: 'פונטי לכל השיר',
+  menuSection: 'לכל החלק', menuSong: 'כלי עברית — לכל השיר', nikudAll: 'נקד את כל השיר', nikudFresh: 'נקד מחדש', nikudFreshWhy: 'מנקד את כל המילים מההתחלה, גם מילים שניקדת בעצמך. אפשר לבטל בלחיצה אחת', nikudFreshNote: '"נקד מחדש" מנקד הכול מההתחלה, גם מילים שניקדת אות אות. דגש, ריווח ואנגלית שבחרת במילה נשארים. אפשר לבטל בלחיצה אחת.', latinAll: 'לטיני לכל השיר', phoneticAll: 'פונטי לכל השיר',
   toastNoWord: 'שים את הסמן על מילה או סמן טקסט', toastEmpty: 'אין טקסט', toastNikudDone: 'ניקוד בוצע', toastNikudFail: 'הניקוד נכשל — שרת Dicta לא זמין כרגע',
   toastLatinDone: 'הומר לאותיות לטיניות', toastPhoneticDone: 'הומר לכתיב פונטי', toastToolFail: 'ההמרה נכשלה', toastAllDone: 'בוצע ב-{n} חלקים',
   toastHomographs: 'ניקוד בוצע — {n} מילים הומוגרפיות, בחר מין למטה', homographs: 'זכר / נקבה:', masc: '♂ זכר', fem: '♀ נקבה',

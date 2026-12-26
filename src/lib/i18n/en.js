@@ -57,7 +57,7 @@ export default {
   toastNew: 'New song', toastUndo: 'Undone', toastRedo: 'Redone', toastSoon: 'Coming in the next phase',
   // hebrew tools
   nikudWordTitle: 'Nikud for the word at the caret (or selection)', latinWordTitle: 'Latin letters for the word at the caret', phoneticWordTitle: 'Phonetic spelling for the word at the caret',
-  menuSection: 'Whole section', menuSong: 'Hebrew tools — whole song', nikudAll: 'Nikud the whole song', latinAll: 'Latinize the whole song', phoneticAll: 'Phonetic for the whole song',
+  menuSection: 'Whole section', menuSong: 'Hebrew tools — whole song', nikudAll: 'Nikud the whole song', nikudFresh: 'Nikud from scratch', nikudFreshWhy: 'Writes the nikud of every word anew, also words you did by hand. One undo brings it back', nikudFreshNote: '"Nikud from scratch" writes all of it anew, also words you did letter by letter. The dagesh, syllables and English letters you picked for a word stay. One undo brings it back.', latinAll: 'Latinize the whole song', phoneticAll: 'Phonetic for the whole song',
   toastNoWord: 'Put the caret on a word or select text', toastEmpty: 'No text', toastNikudDone: 'Nikud done', toastNikudFail: 'Nikud failed — the Dicta server is unavailable',
   toastLatinDone: 'Converted to Latin letters', toastPhoneticDone: 'Converted to phonetic spelling', toastToolFail: 'Conversion failed', toastAllDone: 'Done in {n} sections',
   toastHomographs: 'Nikud done — {n} homographs, pick the gender below', homographs: 'Masc / fem:', masc: '♂ masc', fem: '♀ fem',
