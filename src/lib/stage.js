@@ -1,5 +1,5 @@
 /**
- * The new design: where the user is. A song has four stages (idea, sound, words, suno), and the song itself
+ * The new design: where the user is. A song has five stages (idea, sound, words, suno, master), and the song itself
  * stays on screen next to them. The library, Gala's ideas and the settings are the `view` of ui.js.
  */
 import { derived, get, writable } from 'svelte/store';
@@ -26,7 +26,7 @@ import { toast } from './toast.js';
 const tr = (key, vars) => get(t)(key, vars);
 const wordsIn = s => s.sections.some(x => (x.text || '').trim());
 
-export const STAGES = ['idea', 'sound', 'words', 'suno'];
+export const STAGES = ['idea', 'sound', 'words', 'suno', 'master'];
 export const stage = writable(wordsIn(get(song)) || get(pending) ? 'words' : 'idea');
 /** the idea stage: a new song, or a cover of an existing one */
 export const mode = writable(get(pending)?.kind === 'cover' ? 'cover' : 'new');
@@ -109,7 +109,7 @@ export const blocks = derived([song, lang], ([s, l]) => blocksOf(s.sections, l))
 
 const first = (s, n) => { const x = (s || '').trim().split('\n')[0]; return x.length > n ? x.slice(0, n).trim() + '…' : x; };
 /** stage → { parts: [short texts], dot: something needs attention } */
-export const says = derived([genState, song, mode, source, left, hasText, outgoing, pending, blocks, lyricRun, coverHere, t], ([g, s, m, src, l, has, o, p, b, run, step, $t]) => {
+export const says = derived([genState, song, mode, source, left, hasText, outgoing, pending, blocks, lyricRun, coverHere, t, settings], ([g, s, m, src, l, has, o, p, b, run, step, $t, set]) => {
   const bars = b.reduce((n, x) => n + x.bars, 0), bpm = bpmOf(s.style);
   const style = first((s.style || '').split(',')[0], 34);
   const words = [];
@@ -127,6 +127,7 @@ export const says = derived([genState, song, mode, source, left, hasText, outgoi
     sound: { parts: style ? [style, bpm && bpm + ' BPM', bars && $t('stBars', { n: bars })].filter(Boolean) : [$t('stNoStyle')], dot: false },
     words: { parts: words, dot: !run && !step && (!!p || !!l.n) },
     suno: { parts: [p ? $t('stFreshWait') : !has ? $t('stNothing') : errs ? $t('stErrs', { n: errs }) : o.issues.length ? $t('stNotes', { n: o.issues.length }) : $t('stReady')], dot: !!errs || o.status === 'over' },
+    master: { parts: [$t(set.deskUrl ? 'maOn' : 'maNot')], dot: false },
   };
 });
 

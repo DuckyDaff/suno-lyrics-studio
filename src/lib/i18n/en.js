@@ -258,7 +258,10 @@ export default {
   trOf: 'Translation of', lsTr: 'Translate', lsTrTitle: 'Translate this song into English',
 
   next: {
-    stHome: 'Songs', stIdea: 'Idea', stSound: 'Sound', stWords: 'Words', stSuno: 'Suno', stSend: 'Send to Suno', stNav: 'Stages of the song',
+    stHome: 'Songs', stIdea: 'Idea', stSound: 'Sound', stWords: 'Words', stSuno: 'Suno', stMaster: 'Master',
+    suAfter: 'Once the song is out', maOn: 'Desk connected', maNot: 'Not connected', maOpen: 'Open the mastering desk', maWhat: 'Here the song from Suno gets its final sound: cleaning, EQ, compressor, width and loudness, with live graphs.',
+    maStep1: 'In Suno, download the song as WAV. The stems work too.', maStep2: 'Open the mastering desk and pick the file there.', maStep3: 'Press gentle, usual or strong, adjust, and export.', maAt: 'Address of the desk',
+    maHow: 'The desk runs on your computer. Open it, press "Connect to MeloDraft" there, and its address comes here by itself. You can also paste it.', maOffer: 'Connect this mastering desk?', maYes: 'Connect', maNo: 'No', maOff: 'Disconnect the desk', maDone: 'The mastering desk is connected on this device', maBad: 'The address must be of this computer or of Tailscale (ts.net)', maNote: 'The computer has to be on. From the phone, Tailscale has to be connected too. The songs do not pass through the site.', stSend: 'Send to Suno', stNav: 'Stages of the song',
     stWriting: 'Writing now…', stFresh: 'New words are ready', stFreshWait: 'The new words are not in the song yet', stNoWords: 'No words yet',
     stLong: '{n} long lines', stLong1: 'A long line', stBare: '{n} words without nikud', stBare1: 'A word without nikud', stWordsOk: 'All set',
     stNoIdea: 'What is it about?', stCoverOf: 'Cover', stNoStyle: 'No Style yet', stBars: '{n} bars', stBars1: '1 bar',

@@ -19,6 +19,7 @@ export const settings = persisted('melodraft_v2_settings', {
   sunoNikud: true,      // nikud is written the way Suno reads best (see hebrew/sunoSpell.js), not by the textbook
   autoSunoFix: true,    // after writing Hebrew lyrics, run the "prepare for Suno" pass
   comfyUrl: 'http://127.0.0.1:8188', comfyEngine: 'sdxl', comfyModels: {}, comfySize: null, comfyCustom: null,
+  deskUrl: '',          // the mastering desk on the user's computer, see desk.js
   artistId: '',         // active artist ("hat") — '' = none
   kidName: 'גאלה',     // Gala mode: the child's name     // vocalize Hebrew AI output automatically
 }, {

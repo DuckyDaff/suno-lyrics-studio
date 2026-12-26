@@ -5,7 +5,7 @@
   import { launch } from '../../lib/send.js';
   import { t } from '../../lib/i18n.js';
 
-  const NAMES = { idea: 'stIdea', sound: 'stSound', words: 'stWords', suno: 'stSuno' };
+  const NAMES = { idea: 'stIdea', sound: 'stSound', words: 'stWords', suno: 'stSuno', master: 'stMaster' };
   const home = $derived(['songs', 'kid', 'translate'].includes($view));
   const at = $derived($view === 'editor' ? $stage : '');
   const toggleHome = () => view.set(home && !$isPhone ? 'editor' : 'songs');
@@ -37,7 +37,7 @@
   .on i { background: var(--dot-on); }
   .path > .go { flex: none; align-self: center; align-items: center; margin: 0 14px; height: 44px; padding: 0 20px; border: 0; border-radius: var(--r2); background: var(--suno); color: var(--on-suno); font-size: 15px; font-weight: 700; white-space: nowrap; }
   .path > .go:hover { filter: brightness(1.07); }
-  .nav { display: grid; grid-template-columns: repeat(5, 1fr); background: var(--bg1); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .nav { display: grid; grid-template-columns: repeat(6, 1fr); background: var(--bg1); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); }
   .nav > button { min-width: 0; color: var(--tx1); font-size: 14px; font-weight: 600; }
   .nav b { font-size: 14px; font-weight: 600; }
   @media (max-width: 1100px) { .path > button { padding: 5px 11px; } .path > .home { width: 70px; } .path > .go { margin: 0 9px; padding: 0 14px; } }

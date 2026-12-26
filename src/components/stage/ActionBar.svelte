@@ -10,6 +10,8 @@
   import { passBusy } from '../../lib/sectionPass.js';
   import { hasText, locked, lock, prepare, applyAll } from '../../lib/songTools.js';
   import { launch, outgoing } from '../../lib/send.js';
+  import { settings } from '../../lib/settings.js';
+  import { openDesk } from '../../lib/desk.js';
   import { mode, left, sheet, sub, tools, goStage, pane, waiting } from '../../lib/stage.js';
   import { t } from '../../lib/i18n.js';
   import { TILES, copied, copyTile, nextTile } from './tiles.js';
@@ -40,7 +42,9 @@
 {#snippet wait()}<em>{other} <button class="stop" onclick={halt}>{$t('aiStop')}</button></em>{/snippet}
 
 <div class="act" bind:this={bar}>
-  {#if here && stage !== 'suno'}
+  {#if stage === 'master'}
+    <button class="pri or" onclick={openDesk} disabled={!$settings.deskUrl}>{$t('maOpen')}</button>
+  {:else if here && stage !== 'suno'}
     <button class="pri" onclick={halt}>{$t('aiStop')}</button>
     <em class="prog"><span class="spin"></span>{progress}</em>
   {:else if covering}

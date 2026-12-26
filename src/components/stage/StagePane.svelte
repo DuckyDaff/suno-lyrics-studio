@@ -6,11 +6,12 @@
   import StageSound from './StageSound.svelte';
   import StageWords from './StageWords.svelte';
   import StageSuno from './StageSuno.svelte';
+  import StageMaster from './StageMaster.svelte';
   import StageTags from './StageTags.svelte';
   import ActionBar from './ActionBar.svelte';
 
   let { which, bar = false } = $props();
-  const NAMES = { idea: 'stIdea', sound: 'stSound', words: 'stWords', suno: 'stSuno' };
+  const NAMES = { idea: 'stIdea', sound: 'stSound', words: 'stWords', suno: 'stSuno', master: 'stMaster' };
   const tags = $derived(bar && $sub === 'tags');
   let box = $state(null);
   $effect(() => { which; tags; if (box) box.scrollTop = 0; });
@@ -22,6 +23,7 @@
     {:else if which === 'idea'}<StageIdea />
     {:else if which === 'sound'}<StageSound />
     {:else if which === 'words'}<StageWords />
+    {:else if which === 'master'}<StageMaster />
     {:else}<StageSuno />{/if}
   </div>
   {#if bar}<ActionBar stage={which} />{/if}

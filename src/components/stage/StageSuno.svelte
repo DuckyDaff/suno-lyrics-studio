@@ -9,7 +9,7 @@
   import { styleBpm, mine, working, runExtra } from '../../lib/create.js';
   import { genState as g } from '../../lib/genState.js';
   import { outgoing as o, issueText, downloadCover, textOf } from '../../lib/send.js';
-  import { blocks, sectionNamed, showSection } from '../../lib/stage.js';
+  import { blocks, sectionNamed, showSection, goStage } from '../../lib/stage.js';
   import { limitsOf } from '../../lib/suno.js';
   import { sectionLabel } from '../../lib/strip.js';
   import { lang, t } from '../../lib/i18n.js';
@@ -56,6 +56,8 @@
 <button class="s-row" onclick={() => previewOpen.set(true)}><b>{$t('suView')}</b><span>{$t('suViewBtn')}</span></button>
 <div class="s-row"><b>{$t('suTune')}</b><span>{tune.join(', ')}</span></div>
 <button class="s-row" onclick={() => view.set('settings')}><b>{$t('suSetup')}</b><span>{$t('navSettings')}</span></button>
+
+<button class="s-row" onclick={() => goStage('master')}><b>{$t('suAfter')}</b><span>{$t('stMaster')}</span></button>
 
 <h3>{$t('suArt')}</h3>
 {#if $song.coverPath}
