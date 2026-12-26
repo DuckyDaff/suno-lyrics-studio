@@ -9,7 +9,7 @@ function onkeydown(e) {
   const top = open.at(-1);
   if (!top) return;
   if (e.key === 'Escape') return top.close?.();
-  if (e.key !== 'Tab') return;
+  if (e.key !== 'Tab' || top.aside) return;
   const all = [...top.box.querySelectorAll(FOCUS)].filter(x => !x.disabled && x.offsetParent);
   if (!all.length) return;
   // (also when the button that had the focus was turned off)
@@ -31,19 +31,19 @@ function onpopstate() {
 }
 function release() { if (!open.length && step) { step = false; own = true; history.back(); } }
 
-/** use:dialog={{ close, first }} (first: the focus goes to the first button, not to the window itself) */
-export function dialog(box, { close, first = false } = {}) {
-  const before = document.activeElement, me = { box, close };
+/** use:dialog={{ close, first, aside }} (first: the focus goes to the first button, not to the window itself; aside: a panel beside the work, the focus stays there) */
+export function dialog(box, { close, first = false, aside = false } = {}) {
+  const before = document.activeElement, me = { box, close, aside };
   if (!open.length) { addEventListener('keydown', onkeydown); addEventListener('popstate', onpopstate); }
   open.push(me); hold();
-  (first ? box.querySelector('button') : box)?.focus({ preventScroll: true });
+  if (!aside) (first ? box.querySelector('button') : box)?.focus({ preventScroll: true });
   return {
     update(p) { me.close = p?.close; },
     destroy() {
       open.splice(open.indexOf(me), 1);
       if (!open.length) removeEventListener('keydown', onkeydown);
       setTimeout(release);                       // (not when another window opens right away)
-      if (before?.isConnected) before.focus?.({ preventScroll: true });
+      if (!aside && before?.isConnected) before.focus?.({ preventScroll: true });
     },
   };
 }

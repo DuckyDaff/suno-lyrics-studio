@@ -84,5 +84,6 @@
   .lyr { flex: 1; min-height: 0; overflow-y: auto; }
   .fresh { outline: none; flex: 1; min-height: 0; padding: 0 18px; display: flex; flex-direction: column; }
   @media (max-width: 1100px) { .top { padding: 10px 12px 7px; } .fresh { padding: 0 12px; } }
+  @media (max-width: 768px) and (max-height: 520px) { .top > :global(.strip) { display: none; } .top { padding-block: 6px 4px; } }
   @media (max-width: 768px) { .sw button { height: 42px; } }
 </style>

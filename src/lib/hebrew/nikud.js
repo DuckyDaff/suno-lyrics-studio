@@ -5,7 +5,7 @@
 import { get } from 'svelte/store';
 import { song } from '../song.js';
 import { MARKS, HAS_MARK, HE_WORD, giveBack, forSuno, spellForSuno, onLines, splitTag } from './sunoSpell.js';
-import { forSunoOn, spelled, write, rewriteAll, soften, harden, saidIn, asInSong, learnLike, genderIn } from './say.js';
+import { forSunoOn, spelled, write, rewriteAll, soften, harden, saidIn, asInSong, isPicked, keepPicked, byWord, learnLike, genderIn } from './say.js';
 /** the open song's "who sings to whom" ('' when not set) */
 export const songVoice = () => get(song)?.voice || '';
 
@@ -355,7 +355,7 @@ export async function regenderLyrics(text, voice, whole = String(text || '')) {
     const [tag, rest] = splitTag(lines[li]), a = rest.split(/(\s+)/), b = marked[k].split(/(\s+)/);
     if (a.length !== b.length) return;
     lines[li] = tag + a.map((w, j) => {
-      if (!b[j].includes(MARK)) return w;
+      if (!b[j].includes(MARK) || (w.includes('-') && isPicked(w))) return w;
       const nw = b[j].replace(MARK, ''), soft = soften(w, { whole });
       if (nw === w || nw === write(soft)) return w;             // the same form, only written in another way
       changed++;
@@ -439,8 +439,13 @@ export async function nikudWithHomographs(text, voice = songVoice(), { bare = fa
   const was = text.trim().split('\n'), now = out.split('\n');
   if (was.length === now.length) out = now.map((l, i) => {
     const [tag, rest] = splitTag(was[i]), voc = tag ? splitTag(l)[1] : l;
-    return tag + (rest && (bare ? keepVocalized(rest, voc) : voc));
+    return tag + (rest && (bare ? keepVocalized(rest, voc) : keepPicked(rest, voc)));
   }).join('\n');
-  if (!bare && on) out = asInSong(out, saidIn(text, whole));
+  if (!bare && on) {
+    // every place stays the way it was written there: one that is written the other way does not change the rest
+    const old = text.trim().split('\n'), lines = out.split('\n');
+    const same = old.length === lines.length && lines.map((l, i) => byWord(old[i], l, (a, b) => { const k = a.includes('-') || /ק/.test(a) ? saidIn(a, whole) : []; return k.length ? asInSong(b, k) : b; }));
+    out = same && same.every(l => l !== null) ? same.join('\n') : asInSong(out, saidIn(text, whole));
+  }
   return { text: out, ambiguous: findGenderAmbiguous(raw).filter(a => genderIn(out, a)) };
 }

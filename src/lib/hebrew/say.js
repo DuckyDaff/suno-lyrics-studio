@@ -73,12 +73,55 @@ const eachWord = (text, fn, ctx) => String(text).replace(HE_JOINED, all => {
   }
   return out.join('-');
 });
+/**
+ * The forms the user picked for a word (wordForms.js), for every song by itself: { songId: { form: [the words it was, newest first] } }.
+ * They are the user's own way of writing: nikud leaves them, and the original is the way back. On this device only
+ */
+export const forms = persisted('melodraft_forms', { songs: {} });
+let all = {}, songId = '', of = {};
+const look = () => { of = (songId && all[songId]) || {}; };
+forms.subscribe(s => { all = s.songs || {}; look(); });
+/** the open song (songTools.js) */
+export const ownForms = id => { songId = id || ''; look(); };
+const listOf = (map, k) => (map && Object.hasOwn(map, k) ? map[k] : []);
+onOtherTab('melodraft_forms', v => forms.update(s => {
+  const songs = {};
+  for (const id of [...new Set([...Object.keys(s.songs), ...Object.keys(v.songs || {})])].sort()) {
+    const x = s.songs[id], y = v.songs?.[id];
+    songs[id] = Object.fromEntries([...new Set([...Object.keys(x || {}), ...Object.keys(y || {})])].sort().map(k => [k, [...new Set([...listOf(x, k), ...listOf(y, k)])].sort()]));
+  }
+  // the order of a list is kept when both tabs have the same words in it
+  for (const id in songs) for (const k in songs[id]) for (const m of [v.songs?.[id], s.songs[id]]) if (listOf(m, k).length === songs[id][k].length) songs[id][k] = listOf(m, k);
+  return { ...s, songs };
+}));
+/** the words that were written this way in the open song, the newest first */
+export const pickedAll = w => listOf(of, w.normalize('NFC'));
+export const picked = w => pickedAll(w)[0];
+/** words: what it was. A form without nikud is not kept: it looks like any word that has none yet */
+export function pick(form, words) {
+  const k = form.normalize('NFC');
+  if (!songId || (/[א-ת]/.test(k) && !/[\u05b0-\u05c7]/.test(k))) return;
+  const list = [...new Set([...words.map(w => w.normalize('NFC')), ...pickedAll(k)])].filter(w => w && w !== k).slice(0, 4);
+  if (!list.length || list.join() === pickedAll(k).join()) return;
+  const id = songId;
+  forms.update(s => ({ ...s, songs: Object.fromEntries([...Object.entries(s.songs).filter(([x]) => x !== id).slice(-99), [id, { ...s.songs[id], [k]: list }]]) }));
+}
+/** a word with what stands around it (a comma, a quote) → is it a form that was picked */
+const EDGE = /^[^א-תa-zA-Z]+|[^א-ת\u05b0-\u05c7a-zA-Z]+$/g;
+export const isPicked = token => picked(token.replace(EDGE, '')) !== undefined;
+/** fn(old word, new word) on every word of a line, when the two still have the same words */
+export function byWord(was, now, fn) {
+  const a = was.split(/(\s+|־)/), b = now.split(/(\s+|־)/);
+  return a.length !== b.length ? null : b.map((w, i) => fn(a[i], w)).join('');
+}
+/** now, with every picked form of was in its place */
+export const keepPicked = (was, now) => byWord(was, now, (a, b) => (isPicked(a) ? a : b)) ?? now;
 /** a word that Dicta gave, as it is written in the song */
 export const spelled = text => (forSunoOn() ? forSuno(text) : text);
 /** and also the way the user had it written before */
 export const write = text => (forSunoOn() ? String(text).replace(HE_WORD, w => known(forSuno(w))) : text);
 /** the same for words that are in a song already; the ones that are written the other way stay. o: as in soften() */
-export const rewriteAll = (text, o) => { const ctx = context({ whole: text, ...o }); return onLines(text, l => eachWord(l, (w, was) => (was ? w : known(forSuno(w))), ctx)); };
+export const rewriteAll = (text, o) => { const ctx = context({ whole: text, ...o }); return onLines(text, l => l.replace(HE_JOINED, all => (isPicked(all) ? all : eachWord(all, (w, was) => (was ? w : known(forSuno(w))), ctx)))); };
 /** the words themselves, without the other way of writing. o: { whole, said } (see context), when the text is not all of it, or not of the open song */
 export const soften = (text, o) => eachWord(text, (w, was) => was || w, context({ whole: text, ...o }));
 /** the words that were changed in this song are written that way again, in words that came back from Claude without it */
@@ -94,7 +137,7 @@ export const harden = text => String(text).replace(HE_WORD, w => (isRisky(w) ? t
 export function sayList(text, said, whole = text) {
   const risky = new Map(), done = new Map(), ctx = context({ whole, ...(said ? { said } : {}) });
   const rest = onLines(text, l => eachWord(l, (w, was) => { const x = forSuno(w); if (was) done.set(w, was); else if (isRisky(x)) risky.set(w, hardened(x)); return was ? '' : w; }, ctx));
-  return { risky: [...risky], done: [...done], kept: [...risky].filter(([w]) => words[keyOf(w)] === 1), thin: thinWords(rest) };
+  return { risky: [...risky], done: [...done], kept: [...risky].filter(([w]) => words[keyOf(w)] === 1), thin: thinWords(rest.replace(HE_JOINED, w => (isPicked(w) ? '' : w))) };
 }
 /** the keys of the words that are written the other way in these words */
 export const saidIn = (text, whole) => [...new Set(sayList(text, null, whole).done.map(([, w]) => keyOf(w)))];
@@ -118,6 +161,8 @@ export function learnKeys(keys, always) {
 }
 /** the other form of a word (מְחַכֶּה → מְחַכָּה) is written the way the word is */
 export const learnLike = (w, was) => learn(w.match(HE_WORD) || [], (was.match(HE_WORD) || []).some(x => words[keyOf(x)] === 1));
+/** is it written the other way in every song */
+export const always = w => words[keyOf(w)] === 1;
 /** keep the way back, but do not write it like that by itself any more */
 export const forget = w => say.update(s => ({ ...s, words: { ...s.words, [keyOf(w)]: 0 } }));
 /**

@@ -51,6 +51,8 @@ async function follow() {
 }
 /** where the words were scrolled to: kept when this side is taken down (another stage on a phone, folding) */
 export const spot = { song: '', i: 0, off: 0 };
+try { Object.assign(spot, JSON.parse(localStorage.getItem('melodraft_spot'))); } catch {}
+globalThis.document?.addEventListener('visibilitychange', () => { if (document.hidden) try { localStorage.setItem('melodraft_spot', JSON.stringify(spot)); } catch {} });
 /** a song was opened: its words, or the idea when nothing is written in it yet */
 export function enterSong() {
   goStage(wordsIn(get(song)) || get(pending) ? 'words' : 'idea');

@@ -10,7 +10,8 @@ import { takeSnap, applyPass, passBusy, passes, undone, addPass, takeBack, canPu
 import { runSunoFix, breathless } from './sunoFix.js';
 import { nikudLyrics, nikudWithHomographs, nakdan, unvocalizedWords, HEBREW_RE } from './hebrew/nikud.js';
 import { latinize, phonetic } from './hebrew/translit.js';
-import { say, sayList, forSunoOn, ownWords, learn, learnKeys, forget, rewrite, rewriteAll, spelled, isTextbook, keyOf } from './hebrew/say.js';
+import { say, sayList, forSunoOn, ownWords, ownForms, pick, always, soften, learn, learnKeys, forget, rewrite, rewriteAll, spelled, isTextbook, keyOf, harden as otherWay } from './hebrew/say.js';
+import { isRisky, hardened } from './hebrew/sunoSpell.js';
 import { songs, needPush } from './songs.js';
 import { genState } from './genState.js';
 import { busy } from './ai.js';
@@ -118,6 +119,7 @@ export const hideMarks = () => synMarks.set({});
 const none = [];
 const said = derived(song, s => s?.said || none);
 said.subscribe(ownWords);
+derived(song, s => s?.id).subscribe(ownForms);
 const taught = new WeakSet();
 songs.subscribe(list => {
   const keys = [];
@@ -158,6 +160,19 @@ export function sayAll() {
   if (get(lock)) return;
   const list = get(sayings).risky.map(([w]) => w);
   learn(list, false); respell((x, whole) => rewrite(x, list, false, whole), list.map(keyOf));
+}
+/**
+ * One place where a word is written another way, picked from its forms. word: the word itself, when it is a whole one;
+ * words: what the place held before; keep: remember the form (a plain reading is only nikud, and needs no memory)
+ */
+const paused = new Set();                                   // written the other way in every song, until it was put back here
+export function chooseForm(was, form, { word = '', words = [], keep = true } = {}) {
+  const before = soften(was, { whole: get(lyrics) }), k = keyOf(before);
+  if (before !== was) {
+    if (form.normalize('NFC') === before.normalize('NFC') && always(before)) { forget(before); paused.add(k); }
+    if (get(song).said?.includes(k)) song.update(s => ({ ...s, said: s.said.filter(x => x !== k) }));
+  }
+  if (word && isRisky(word) && form === hardened(word)) { learn([word], paused.has(keyOf(word))); otherWay(word); } else if (keep) pick(form, words);
 }
 /** a word that is remembered, and is not written that way now: not in the next songs either */
 export const sayForget = w => forget(w);

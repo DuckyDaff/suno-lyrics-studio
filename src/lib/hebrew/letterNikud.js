@@ -75,7 +75,7 @@ export function caretCoords(ta, index) {
     'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth',
     'boxSizing', 'direction', 'textAlign', 'tabSize']) div.style[p] = cs[p];
   Object.assign(div.style, { position: 'absolute', visibility: 'hidden', whiteSpace: 'pre-wrap', wordWrap: 'break-word', overflowWrap: 'break-word',
-    top: '0', left: '0', width: ta.clientWidth + 'px', unicodeBidi: 'plaintext' });
+    top: '0', left: '0', width: ta.clientWidth + 'px', unicodeBidi: cs.unicodeBidi });
   div.textContent = ta.value.slice(0, index);
   const span = document.createElement('span');
   span.textContent = ta.value.slice(index, index + 1) || '.';

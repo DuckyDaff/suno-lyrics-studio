@@ -1,6 +1,14 @@
 <script module>
   /* what was asked for in an empty section, kept while this side of the screen is taken down */
   const hints = {};
+
+  /* is the user typing on the phone's keyboard now? It makes the page smaller; but not when it covers the other app of a split
+     screen, or floats: then someone who wrote something a moment ago is typing */
+  const board = () => { const v = window.visualViewport; return !!v && window.innerHeight - v.height * v.scale > 110; };
+  let last = 0, seen = false;
+  const typed = (start = false) => { last = Date.now(); if (start) seen = false; if (board()) seen = true; };
+  globalThis.visualViewport?.addEventListener('resize', () => { if (board()) seen = true; });
+  const isTyping = () => { const a = document.activeElement; return !!a?.matches('textarea, input') && a.inputMode !== 'none' && (board() || (!seen && Date.now() - last < 15000)); };
 </script>
 
 <script>
@@ -17,7 +25,7 @@
   import { kbdFor } from '../../lib/ui.js';
   import NikudPop from './NikudPop.svelte';
   import { letterAtCaret } from '../../lib/hebrew/letterNikud.js';
-  import { NIKUD_RE } from '../../lib/hebrew/nikud.js';
+  import { wordAt } from '../../lib/hebrew/wordForms.js';
   import { synMarks, markRuns } from '../../lib/synonyms.js';
   import { runSection, arrangeSection, sectionRun, stopSection } from '../../lib/sectionWrite.js';
   import { busy } from '../../lib/ai.js';
@@ -28,26 +36,44 @@
   let { sec, index, total } = $props();
   let ta = $state(null);
   let editingName = $state(false);
-  let pop = $state(null);        // letter hit for the nikud popover
+  let pop = $state.raw(null);    // { word, letter } that was pressed
   let popText = $state('');      // the text its positions belong to
   let popWrites = false;         // the next input event comes from the popover itself
   let popNode = $state(null);
 
-  /* click on a Hebrew letter in a vocalized word (or with the nikud keyboard open / Alt) → popover */
-  function onTaClick(e) {
+  /* a finger: pressing a word is for fixing it while the song plays, so the phone's keyboard stays down (it takes half of the
+     screen) until "type" is pressed, or a place with no word in it. While the user is typing, a press only moves the caret.
+     The layout changes only after the press was read (onTaClick), or the text would move from under the finger */
+  let quiet = $state(false), finger = false, typing = false, lit = $state.raw(null);
+  function onPointer(e) { finger = e.pointerType === 'touch' || e.pointerType === 'pen'; typing = finger && ($kbdFor === sec.id || isTyping()); }
+  function onPress() {                                 // (a finger that only scrolls does not get here)
+    document.addEventListener('click', late, { once: true, capture: true });
+    ta.inputMode = finger && !typing ? 'none' : '';
+    if (!active) quiet = finger && !typing;
+  }
+  const loud = () => { pop = null; quiet = false; ta.inputMode = ''; };
+  function type(at) {
+    const a = ta.selectionStart, b = ta.selectionEnd;
+    loud(); typed(true);
+    ta.blur(); ta.focus({ preventScroll: true });      // (the keyboard opens when a field is entered)
+    if (a !== b) ta.setSelectionRange(a, b); else if (at != null) ta.setSelectionRange(at, at);
+    try { navigator.virtualKeyboard?.show(); } catch {}
+  }
+
+  /* a click on a Hebrew word → the ways to write it, and the nikud of the letter */
+  function onTaClick() {
     if (!ta || run) return;
-    const v = ta.value, i = ta.selectionStart;
-    if (ta.selectionStart !== ta.selectionEnd) { pop = null; return; }
-    const hit = letterAtCaret(v, i);
-    if (!hit) { pop = null; return; }
-    let a = hit.index, b = hit.end;
-    while (a > 0 && /[א-תְ-ׇֽֿׁׂ]/.test(v[a - 1])) a--;
-    while (b < v.length && /[א-תְ-ׇֽֿׁׂ]/.test(v[b])) b++;
-    const wordHasNikud = NIKUD_RE.test(v.slice(a, b));
-    if (wordHasNikud || $kbdFor === sec.id || e.altKey) { popText = v; pop = hit; } else pop = null;
+    const v = ta.value, i = ta.selectionStart, was = pop;
+    if (ta.selectionStart !== ta.selectionEnd) { if (finger) loud(); else pop = null; return; }
+    quiet = finger && !typing;
+    if (typing) { pop = null; return; }
+    const word = wordAt(v, i);
+    if (!word) { pop = null; if (finger && !was) type(); return; }
+    const letter = letterAtCaret(v, i);
+    popText = v; pop = { word, letter: letter && letter.index >= word.a && letter.index < word.b ? letter : null };
   }
   /* the tools of the section above close when this one is entered, and the text may move from under the mouse: the click then lands beside it */
-  const late = e => { if (e.target !== ta && document.activeElement === ta) onTaClick(e); };
+  const late = e => { if (e.target !== ta && document.activeElement === ta) onTaClick(); };
   function onDocDown(e) { if (pop && popNode && !popNode.contains(e.target) && e.target !== ta) pop = null; }
   $effect(() => { document.addEventListener('mousedown', onDocDown); return () => document.removeEventListener('mousedown', onDocDown); });
   const focus = node => { node.focus(); node.select(); };
@@ -60,6 +86,8 @@
   const marks = $derived($synMarks[sec.id]?.text === sec.text ? markRuns(sec.text, $synMarks[sec.id].ranges) : null);
 
   /* an empty sung section offers "write it": Claude writes it to fit the song and its Style */
+  /* a Hebrew line whose first word is in English letters still reads from the right */
+  const mixed = $derived(sec.dir !== 'ltr' && (view || '').split('\n').some(l => /^[^A-Za-z\u05d0-\u05ea[]*[A-Za-z]/.test(l) && /[\u05d0-\u05ea]/.test(l)));
   const empty = $derived(!(sec.text || '').trim());
   const instrumental = $derived(/instrumental|no vocals/i.test(sec.name));
   let hint = $state(untrack(() => hints[sec.id]) || '');
@@ -70,9 +98,11 @@
   const run = $derived($sectionRun?.secId === sec.id && $sectionRun.songId === $song.id ? $sectionRun : null);
   const view = $derived(run?.draft || sec.text);
   /* the text was changed by something else (a pass, a word tool, another device): the letter is not there any more */
+  $effect(() => { if (!pop) lit = null; });
   $effect(() => { if (pop && (run || sec.text !== popText)) pop = null; });
   function onInput(e) {
     if (run) return;
+    if (!popWrites) typed();
     if (popWrites) popText = e.target.value; else pop = null;
     popWrites = false;
     actions.setText(sec.id, e.target.value); resize();
@@ -136,16 +166,19 @@
     </div>
   </header>
 
-  <div class="tawrap">
-    {#if marks && !run}<div class="hl" dir={sec.dir} aria-hidden="true">{#each marks as r}{#if r.hit}<mark>{r.s}</mark>{:else}{r.s}{/if}{/each}</div>{/if}
+  <div class="tawrap" class:mixed>
+    {#if lit && !run}<div class="hl" dir={sec.dir} aria-hidden="true">{sec.text.slice(0, lit.a)}<mark>{sec.text.slice(lit.a, lit.b)}</mark>{sec.text.slice(lit.b)}</div>
+    {:else if marks && !run}<div class="hl" dir={sec.dir} aria-hidden="true">{#each marks as r}{#if r.hit}<mark>{r.s}</mark>{:else}{r.s}{/if}{/each}</div>{/if}
     <textarea bind:this={ta} data-sec={sec.id} aria-label={label} rows={$design === 'new' ? 1 : 3} dir={sec.dir} value={view} readonly={!!run}
               placeholder={$t($design === 'new' && instrumental ? 'spMusic' : 'lyricsPlaceholder')}
               oninput={onInput}
               onclick={onTaClick}
-              onmousedown={() => document.addEventListener('click', late, { once: true, capture: true })}
+              onpointerdown={onPointer}
+              onmousedown={onPress}
+              oncontextmenu={() => { if (finger) loud(); }}
               onkeydown={e => { if (pop && (e.key === 'Escape' || e.key.length === 1 || e.key === 'Backspace')) pop = null; }}
               onfocus={() => activeSectionId.set(sec.id)}></textarea>
-    {#if pop}<div bind:this={popNode}><NikudPop {ta} hit={pop} onwrite={() => (popWrites = true)} onclose={() => (pop = null)} /></div>{/if}
+    {#if pop}<div bind:this={popNode}>{#key quiet}<NikudPop {ta} hit={pop} dock={quiet} ontype={() => type(lit?.b)} onword={w => (lit = w)} onwrite={() => (popWrites = true)} onclose={() => (pop = null)} />{/key}</div>{/if}
   </div>
   {#if run}
     <div class="write">
@@ -161,7 +194,7 @@
   {/if}
 
   {#if !run}<HomographBar {sec} />{/if}
-  {#if active}<WordTools {sec} />{/if}
+  {#if active && !quiet}<WordTools {sec} />{/if}
   {#if $kbdFor === sec.id && !run}<NikudKeyboard getTa={() => ta} onclose={() => kbdFor.set(null)} />{/if}
 </article>
 
@@ -205,6 +238,7 @@
     font-size: 16px; line-height: 1.85; padding: 4px 2px; min-height: 84px;
     unicode-bidi: plaintext;
   }
+  .mixed :is(textarea, .hl) { unicode-bidi: isolate; }
   textarea { position: relative; display: block; background: transparent; outline: none; color: var(--tx0); }
   /* the highlight layer sits under the transparent textarea with the same text, so marks line up with the words */
   .hl {

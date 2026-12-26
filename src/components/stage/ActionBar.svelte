@@ -60,6 +60,7 @@
       <button class="pri" onclick={() => { pane.set('song'); prepare(); }} disabled={$locked} title={$t('fxTitle')}>{$t('wdPrepare')}</button>
       {#if $left.bare && !$isPhone}<button class="qt" onclick={() => applyAll('nikud')} disabled={$lock}>{$t('nikudAll')}</button>{/if}
     {:else}<button class="pri or" onclick={() => goStage('suno')}>{$t('wdToSuno')}</button>{/if}
+    {#if $isPhone && $hasText && !$waiting && $pane !== 'new' && !$tools && !$sub}<button class="qt" onclick={() => copyTile('lyrics')}>{$t('wdCopy')}</button>{/if}
     {#if $isPhone}<button class="qt" onclick={() => ($tools || $sub ? goStage('words') : tools.set(true))}>{$t($tools || $sub ? 'wdBack' : 'wdTools')}</button>{/if}
   {:else if !$isPhone && !$isFold}
     <em>{$t('suNote')}</em>
