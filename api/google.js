@@ -5,7 +5,7 @@
 //   DELETE         → takes the Google account off
 const crypto = require('crypto');
 const { canSave, verifyToken, bearer, SITE } = require('./_vault.js');
-const { CLIENT_ID, begin, finish, disconnect, userBy } = require('./_google.js');
+const { CLIENT_ID, begin, finish, disconnect, userBy, stale } = require('./_google.js');
 const { session } = require('./auth.js');
 
 // Google's page posts the answer, and a browser sends only a SameSite=None cookie with a form from another site
@@ -53,8 +53,7 @@ module.exports = async function handler(req, res) {
   }
   try {
     const me = who && await userBy(who.username);
-    // a sign-in from before this account was made belongs to a deleted user who had the same name
-    if (me && who.iat < Math.floor(me.createdAt / 1000)) return json(401, { ok: false, error: 'unauthorized' });
+    if (me && stale(who, me)) return json(401, { ok: false, error: 'unauthorized' });
     if (req.method === 'GET') return json(200, { ok: true, on: true, email: me?.google?.email || '' });
     if (req.method === 'POST') {
       if (!/^application\/json/i.test(type)) return json(415, { ok: false, error: 'google_refused' });

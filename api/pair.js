@@ -5,7 +5,7 @@
 //   POST { action: 'approve', code }       (signed in) → signs that device in as the one who approves
 const crypto = require('crypto');
 const { kv, canSave, verifyToken, bearer } = require('./_vault.js');
-const { userBy } = require('./_google.js');
+const { userBy, stale } = require('./_google.js');
 const { session } = require('./auth.js');
 
 const SLOT = 'pair:', LIFE = 600, TRIES = 20, STARTS = 20;
@@ -61,8 +61,7 @@ module.exports = async function handler(req, res) {
       try { who = verifyToken(bearer(req)); } catch { return json(401, { ok: false, error: 'unauthorized' }); }
       if (!['admin', 'user'].includes(who.role)) return json(403, { ok: false, error: 'admin_only' });
       const me = await userBy(who.username);
-      // a sign-in from before this account was made belongs to a deleted user who had the same name
-      if (!me || who.iat < Math.floor(me.createdAt / 1000)) return json(401, { ok: false, error: 'unauthorized' });
+      if (!me || stale(who, me)) return json(401, { ok: false, error: 'unauthorized' });
       if (await many(`${SLOT}by:${hash(me.username.toLowerCase())}`, TRIES)) return json(429, { ok: false, error: 'pair_many' });
       const raw = code && await kv('GET', SLOT + code), p = raw && JSON.parse(raw);
       if (!p || p.user) return json(404, { ok: false, error: 'pair_unknown' });

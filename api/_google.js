@@ -52,6 +52,11 @@ async function readCard(card, nonce) {
 
 const keyFor = name => `user:${String(name).toLowerCase()}`;
 const userBy = async name => { const raw = name && await kv('GET', keyFor(name)); return raw ? JSON.parse(raw) : null; };
+/**
+ * a sign-in from before this account was made belongs to a deleted user who had the same name. Not for the admin: that name is kept for
+ * the owner (ADMIN_USERNAME), whose account was once made again, and whose older sign-ins have no end and open all the rest of the site
+ */
+const stale = (who, me) => !(who.role === 'admin' && me.role === 'admin') && who.iat < Math.floor(me.createdAt / 1000);
 
 async function connect(name, who) {
   const user = await userBy(name), had = await kv('GET', LINK + who.sub);
@@ -96,4 +101,4 @@ async function finish({ state, card, error, nonce }) {
   return { linked: true };
 }
 
-module.exports = { CLIENT_ID, begin, finish, disconnect, userBy };
+module.exports = { CLIENT_ID, begin, finish, disconnect, userBy, stale };
